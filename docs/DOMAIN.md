@@ -420,6 +420,14 @@ catálogo es dato: el admin crea la tarea siguiente sin un deploy. Ver `docs/adr
 - Como máximo **una tarea por celda**.
 - Los bonos del período no cambian: el día cuenta según el puesto de la celda.
 
+### Color
+
+Cada tarea puede tener un color, que elige el admin: uno de la lista o uno propio. En la planilla, la
+celda de quien tiene la tarea se pinta con ese color en vez del color de su puesto, para distinguir
+de un vistazo a quienes hacen la tarea (por ejemplo, un turno de tarde que ocupa la ACM). Sin color,
+la celda queda como siempre, con el color del puesto y el ícono de la tarea. El color no cambia
+ningún monto. Ver `docs/adr/0024`.
+
 ### Monto y vigencia
 
 Monto fijo por persona y por día, sin reparto. Vive en la vigencia de tarifas, en
@@ -692,6 +700,7 @@ tareas; solo el admin lo escribe.
 ```
 name     text not null        -- único entre las filas vivas; 'Descarga de camión'
 active   boolean not null default true
+color    text                 -- '#rrggbb' en minúsculas; null = el color del puesto
 ```
 
 ### bonus_task_rates
@@ -1035,6 +1044,11 @@ sea reconocible.
   "Día incompleto" del panel de la celda, que solo aparece en puestos de trabajo. Desde la etapa 2 de
   Workera, esa sección muestra el dato leído en vez de los botones (sección 5d). Un descuadre de
   asistencia lleva un ícono rojo en la esquina: rojo es "hay que corregir", ámbar es "ocurrió algo".
+  Una celda con una tarea que tiene color se pinta con el color de la tarea, con el texto en blanco
+  o negro según cuál se lea mejor sobre ese fondo, y sus íconos siguen encima, del color del texto.
+  La leyenda agrega cada tarea activa con color, con su nombre (sección 5c). Un puesto repetido
+  sigue pintándose fuerte: quien tiene una tarea nunca cuenta como ocupante repetido, así que las
+  dos pinturas no coinciden.
 - **Panel lateral.** Tocar un día abre su resumen, el mismo de la sección 8.2. Tocar una celda abre
   el puesto, el bono de ese día, la nota y el historial. Los puestos se eligen ahí con botones
   agrupados, nunca escribiendo en la celda.
@@ -1138,7 +1152,7 @@ La compuerta de cierre (sección 7) es la red de seguridad de esta lista, no su 
 
 Solo `admin`, que incluye a RRHH (`docs/adr/0019`): personas, catálogo de puestos (con las marcas de producción, cumplimiento e
 incumplimiento), tarifas y montos de los bonos del período (nueva vigencia), períodos e historial
-completo.
+completo, y el catálogo de tareas con bono, con su color en la planilla (sección 5c).
 
 La sección **Sincronización** reúne lo de Workera: estado de la última lectura, relectura por rango de
 fechas, mapeo de trabajadores, tolerancia y fechas de inicio de cada etapa (sección 5d).

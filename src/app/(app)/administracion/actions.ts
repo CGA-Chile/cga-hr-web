@@ -116,7 +116,11 @@ export async function createBonusTask(input: NewBonusTaskValues): Promise<AdminR
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? adminCopy.unavailable };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("create_bonus_task", { p_name: parsed.data.name, p_amount: parsed.data.amount });
+  const { error } = await supabase.rpc("create_bonus_task", {
+    p_name: parsed.data.name,
+    p_amount: parsed.data.amount,
+    ...(parsed.data.color && { p_color: parsed.data.color }),
+  });
   if (error) return { message: messageFor(error.code, adminCopy.tasks.duplicateName) };
 
   revalidatePath(ADMIN_PATH);
@@ -130,7 +134,7 @@ export async function saveBonusTask(id: string, input: BonusTaskValues): Promise
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("bonus_tasks")
-    .update({ name: parsed.data.name, active: parsed.data.active })
+    .update({ name: parsed.data.name, active: parsed.data.active, color: parsed.data.color })
     .eq("id", id);
   if (error) return { message: messageFor(error.code, adminCopy.tasks.duplicateName) };
 

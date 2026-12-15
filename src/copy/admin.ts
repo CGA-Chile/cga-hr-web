@@ -87,6 +87,19 @@ export const adminCopy = {
     active: "Disponible para marcar",
     yes: "Sí",
     no: "No",
+    color: "Color en la planilla",
+    colorHint: "Pinta la celda de quien tiene la tarea, para distinguirla de un vistazo. Sin color, la celda queda con el color de su puesto.",
+    noColor: "Sin color",
+    customColor: "Otro color",
+    invalidColor: "Elige un color de la lista u otro color.",
+    swatchNames: {
+      violet: "Violeta",
+      teal: "Verde azulado",
+      magenta: "Magenta",
+      green: "Verde",
+      lavender: "Lavanda",
+      mint: "Menta",
+    },
   },
 
   rates: {

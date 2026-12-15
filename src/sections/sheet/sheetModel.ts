@@ -2,6 +2,7 @@ import { findDuplicatedPositions } from "@/domain/bonus/duplicates";
 import type { BonusPosition, BonusScheme, DailyBonusResult, EmployeeBonus, IsoDate } from "@/domain/bonus/types";
 import { earnsDailyBonus } from "@/domain/bonus/fullDay";
 import type { MismatchReason } from "@/domain/attendance/mismatch";
+import { readableTextOn } from "@/utils/color";
 import type { MismatchOf } from "../attendance/mismatches";
 import type { DailyBonus } from "../bonus/dailyBonuses";
 import { toBonusAssignment } from "../bonus/toBonus";
@@ -70,6 +71,23 @@ export function toneOf(position: Pick<Position, "type" | "bonus_eligible" | "tri
   if (position.type === "ABSENCE") return "ABSENCE";
   if (position.triggers_equal_share) return "TRIGGER";
   return position.bonus_eligible ? "LINE" : "OTHER";
+}
+
+/** A bonus task's own colour over the position's tone: the background and the text that reads on it. */
+export type CellPaint = { background: string; text: string };
+
+/**
+ * The colour a cell takes from its bonus task, or null to keep the position's tone. A task holder
+ * is never an occupant when looking for duplicates (docs/adr/0021), so the duplicate's paint and a
+ * task's never meet; should that rule change, the duplicate still wins.
+ */
+export function cellPaint(
+  cell: Pick<SheetCell, "assignment" | "duplicated">,
+  taskColor: (bonusTaskId: string) => string | null,
+): CellPaint | null {
+  const bonusTaskId = cell.assignment?.bonus_task_id;
+  const background = bonusTaskId && !cell.duplicated ? taskColor(bonusTaskId) : null;
+  return background ? { background, text: readableTextOn(background) } : null;
 }
 
 /**

@@ -4,21 +4,21 @@ import { sheetCopy } from "@/copy/sheet";
 import type { IsoDate } from "@/domain/bonus/types";
 import { addDays, formatLongDate } from "@/utils/chileDate";
 import { formatAmount, formatPesos, formatThousands } from "@/utils/money";
-import { fullName, type Employee, type Position } from "../day/queries";
+import { fullName, type BonusTask, type Employee, type Position } from "../day/queries";
 import { sheetPath, type SheetParams } from "./paths";
 import { describeMarks } from "./incompleteDay";
 import { BonusTaskIcon, FixedDayRateIcon, LateIcon, LeftEarlyIcon, MismatchIcon } from "./MarkIcons";
 import { mismatchCopy } from "@/copy/attendance";
 import { SheetCellLabel } from "./SheetCellLabel";
 import { BreakdownAllToggle, BreakdownRows, BreakdownToggle, SheetBreakdown } from "./SheetBreakdown";
-import { cellKey, isCarding, toneOf, type BonusBasis, type Sheet, type SheetRow } from "./sheetModel";
+import { cellKey, cellPaint, isCarding, toneOf, type BonusBasis, type Sheet, type SheetRow } from "./sheetModel";
 import styles from "./SheetGrid.module.css";
 
 type SheetGridProps = {
   sheet: Sheet;
   positionsById: ReadonlyMap<string, Position>;
-  /** Task names by id, for the cell's title and label. */
-  taskNames: ReadonlyMap<string, string>;
+  /** Tasks by id: the name for the cell's title and label, the colour for its paint. */
+  tasks: ReadonlyMap<string, Pick<BonusTask, "name" | "color">>;
   /** The page's own parameters, so every link keeps the range, the week and the mode. */
   params: SheetParams;
   /** The Monday of the week a phone shows; the other columns are hidden on narrow screens. */
@@ -41,8 +41,9 @@ type SheetGridProps = {
  * anchor: the cell panel host opens it in the browser, so the open cell is marked there too.
  */
 export function SheetGrid(props: SheetGridProps) {
-  const { sheet, positionsById, taskNames, params, weekStart, today, holidays, fixedDayRates, showAmounts, reprimanded } = props;
-  const taskName = (id: string) => taskNames.get(id) ?? "";
+  const { sheet, positionsById, tasks, params, weekStart, today, holidays, fixedDayRates, showAmounts, reprimanded } = props;
+  const taskName = (id: string) => tasks.get(id)?.name ?? "";
+  const taskColor = (id: string) => tasks.get(id)?.color ?? null;
   const weekEnd = addDays(weekStart, 6);
   const outOfWeek = (date: IsoDate) => date < weekStart || date > weekEnd || undefined;
   const selected = (date: IsoDate) => params.date === date || undefined;
@@ -136,12 +137,15 @@ export function SheetGrid(props: SheetGridProps) {
                     const assignmentMarks = cell.assignment ? describeMarks(cell.assignment, taskName) : null;
                     const mismatch = cell.mismatch ? mismatchCopy[cell.mismatch] : null;
                     const marks = [assignmentMarks, mismatch].filter((part) => part !== null).join(" · ") || null;
+                    const paint = cellPaint(cell, taskColor);
                     return (
                       <td
                         key={cell.date}
                         className={styles.cell}
                         data-tone={position ? toneOf(position) : undefined}
                         data-duplicated={cell.duplicated || undefined}
+                        data-painted={paint ? true : undefined}
+                        style={paint ? { background: paint.background, color: paint.text } : undefined}
                         data-rest={restDay(cell.date)}
                         data-weekday={weekdayOf(cell.date)}
                         data-out={outOfWeek(cell.date)}

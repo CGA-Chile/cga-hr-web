@@ -140,6 +140,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
         previousName={previousName}
         anomalousDateCount={anomalousDateCount}
         canChangeEnd={showAmounts}
+        taskColors={bonusTasks.flatMap(({ id, name, active, color }) => (active && color ? [{ id, name, color }] : []))}
         grid={
           <CellPanelHost
             range={{ start, end }}
@@ -152,7 +153,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
             <SheetGrid
               sheet={sheet}
               positionsById={positionsById}
-              taskNames={new Map(bonusTasks.map((task) => [task.id, task.name]))}
+              tasks={new Map(bonusTasks.map((task) => [task.id, task]))}
               params={params}
               weekStart={week.start}
               today={today}

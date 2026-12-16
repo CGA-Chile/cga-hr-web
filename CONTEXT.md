@@ -62,6 +62,24 @@ total and the cap. Late and early marks do not take it away; an absence cannot h
 per cell. The catalogue is data. `docs/adr/0021`.
 _Avoid_: extra position, special shift, event
 
+**Shift** _(turno)_:
+Data of each assignment: morning, which is every assignment until the afternoon existed, or
+afternoon. Not a position and not a bonus task. Still one assignment per person and date, so nobody
+works both shifts in a day. An absence works no shift and is stored as a morning. `docs/adr/0025`.
+_Avoid_: turn, schedule (Workera's schedule is something else)
+
+**Afternoon shift** _(turno tarde)_:
+An assignment on the afternoon. It is off the carding line: not counted in `n`, not in the cap, not
+an occupant when looking for duplicates, never a scheme trigger. It earns only the afternoon rate,
+which late and early marks do not take away; a bonus task on it wins. It counts for the period's
+bonuses like a morning.
+_Avoid_: night shift, overtime, afternoon position
+
+**Afternoon rate** _(monto de tarde)_:
+The fixed amount an afternoon pays per person and day, the same for any position, versioned with the
+other rates in `bonus_settings`.
+_Avoid_: afternoon bonus amount, shift rate
+
 **Scheme trigger** _(disparador de esquema)_:
 A position whose presence on a date forces `EQUAL_SHARE`. A property of the position, carried
 as data, so the calculation never recognises a position by its code. Packing ACM and Mantas

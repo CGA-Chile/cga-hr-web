@@ -424,7 +424,7 @@ catálogo es dato: el admin crea la tarea siguiente sin un deploy. Ver `docs/adr
 
 Cada tarea puede tener un color, que elige el admin: uno de la lista o uno propio. En la planilla, la
 celda de quien tiene la tarea se pinta con ese color en vez del color de su puesto, para distinguir
-de un vistazo a quienes hacen la tarea (por ejemplo, un turno de tarde que ocupa la ACM). Sin color,
+de un vistazo a quienes hacen la tarea. El turno tarde tiene su propio color (sección 5e). Sin color,
 la celda queda como siempre, con el color del puesto y el ícono de la tarea. El color no cambia
 ningún monto. Ver `docs/adr/0024`.
 
@@ -538,6 +538,89 @@ Cada etapa parte en una fecha que configura el admin.
 
 ---
 
+## 5e. Turno tarde
+
+La planta trabaja un **turno tarde** algunos días de la semana. Todavía no es permanente. El turno es
+un dato de cada asignación: **mañana**, que es lo de siempre y el valor por defecto, o **tarde**. No es
+un puesto ni una tarea con bono. Ver `docs/adr/0025`.
+
+### El turno de la celda
+
+- Sigue habiendo una asignación por persona y día: nadie trabaja los dos turnos el mismo día.
+- Todos los puestos de trabajo se pueden asignar en la tarde.
+- Una ausencia no tiene turno. Si se asigna una ausencia en la tarde, la base de datos la guarda
+  como mañana en vez de rechazarla.
+
+### El bono de tarde es el único bono del día
+
+- Quien trabaja en la tarde gana un **monto de tarde** fijo por persona y día, igual para cualquier
+  puesto. No gana tarifa de puesto, ni reparto igualitario, ni bono día no hábil.
+- La tarde queda **fuera de la línea de cardas**: no cuenta para `n`, no entra en el total de la línea
+  ni en el tope diario, no cuenta como ocupante al buscar duplicados y no dispara `EQUAL_SHARE`. El
+  esquema del día se deriva solo de las asignaciones de la mañana.
+- El atraso y la salida temprana **no** quitan el bono de tarde, pero el atraso sigue siendo un
+  incumplimiento para el bono de cumplimiento, igual que en la mañana.
+- Una tarea con bono sobre una asignación de tarde gana: la tarea es el único bono (sección 5c).
+- Los bonos del período no cambian: un día de tarde cuenta según el puesto de la celda, igual que
+  uno de mañana.
+
+### Monto y vigencia
+
+El monto de tarde vive en `bonus_settings`, junto con las demás tarifas, y cada día usa el vigente en
+su fecha. El primer monto se guarda en todas las vigencias que no tienen uno: ninguna fecha era de
+tarde antes, así que no cambia nada ya pagado. Cambiarlo después es crear una vigencia nueva. Una
+tarde en una fecha cuya vigencia no tiene monto de tarde es un error de configuración, nunca un 0.
+
+### Color
+
+El admin elige el color del turno tarde. En la planilla, la celda de tarde se pinta con ese color. Si
+una celda tiene varias razones para pintarse, gana la primera de esta lista:
+
+1. Puesto repetido (la pintura fuerte de siempre).
+2. Color de la tarea con bono.
+3. Color del turno tarde.
+4. Color del puesto.
+
+El texto se pone en blanco o negro según cuál se lea mejor sobre el fondo, como en las tareas.
+
+### Liquidación
+
+- El cierre liquida la tarde una sola vez por persona y fecha, en `afternoon_settlements`.
+- Una tarde ingresada en un período cerrado se arrastra al cierre siguiente, por **el monto de tarde
+  menos lo ya pagado ese día**, nunca menos de 0. Es la misma regla que la de las tareas.
+- Cambiar el turno de una fecha de un período cerrado aparece en la lista de revisión.
+- El supervisor nunca ve el monto (`docs/adr/0013`).
+
+### Por confirmar con RRHH
+
+Estas dos reglas se aplican así hasta que RRHH las confirme, y están hechas para cambiarse fácil:
+
+- Dos personas en el mismo puesto en la tarde **no** se marcan como puesto repetido.
+- Un sábado, domingo o feriado en la tarde paga el monto de tarde, no el monto del día.
+
+### Casos de prueba obligatorios
+
+Con los valores de ejemplo de la sección 5, una tarea de 3.000 y un monto de tarde de 5.000.
+
+| # | Escenario | Esperado |
+|---|---|---|
+| 34 | 4 puestos de mañana + tarde en ACM | mañana 4.000 / 4.000 / 4.000 / 3.000 · total de la línea 15.000, sin marca de duplicado; 5.000 por la tarde aparte |
+| 35 | 4 puestos de mañana + tarde en PACKING_ACM | POSITION_RATE: la tarde no dispara el reparto igualitario |
+| 36 | 4 puestos + 1 PACKING_ACM de mañana + tarde en ACM | 2.500 c/u (n=5) · total 12.500; 5.000 por la tarde |
+| 37 | Tarde en BODEGA | 5.000 |
+| 38 | Tarde con atraso y salida temprana | 5.000 |
+| 39 | Tarde con tarea | 3.000 por la tarea, nada por la tarde |
+| 40 | Tarde en un sábado | 5.000, no el monto del día (por confirmar) |
+| 41 | 2 personas en ACM en la tarde | 5.000 c/u, sin marca de duplicado (por confirmar) |
+| 42 | Tarde con una vigencia sin monto de tarde | error de configuración, no 0 |
+| 43 | Ausencia asignada en la tarde | se guarda como mañana, no cobra |
+| 44 | Día pagado a 4.000 en la mañana y cambiado a tarde después del cierre | arrastre de 1.000 e ítem de revisión |
+| 45 | Sábado pagado con un monto del día de 6.000 y cambiado a tarde después del cierre | arrastre de 0 e ítem de revisión |
+| P22 | Atraso en la tarde | cumplimiento descuenta 1.500; la tarde paga 5.000 |
+| P23 | Día hábil de tarde en RIETER | suma a producción y a cumplimiento como uno de mañana |
+
+---
+
 ## 6. Modelo de datos
 
 PostgreSQL sobre Supabase. Nombres en inglés (ver `CLAUDE.md`). El proceso para introducir
@@ -640,6 +723,7 @@ left_early             boolean not null default false
 production_settled_in_period_id  uuid fk periods null   -- el cierre que contó el día para producción
 compliance_settled_in_period_id  uuid fk periods null   -- ídem para cumplimiento
 bonus_task_id          uuid fk bonus_tasks null   -- tarea con bono (sección 5c); nula en una ausencia
+shift                  shift not null default 'MORNING'   -- 'MORNING' | 'AFTERNOON' (sección 5e); mañana en una ausencia
 created_by             uuid fk auth.users
 updated_by             uuid fk auth.users
 
@@ -667,6 +751,7 @@ production_amount       int null            -- los cuatro juntos, o ninguno (sec
 compliance_amount       int null
 strike_deduction        int null
 strike_limit            int null
+afternoon_rate          int null            -- monto de tarde (sección 5e); null = vigencia anterior al turno tarde
 ```
 
 ### calendar_dates
@@ -798,6 +883,30 @@ amount          int
 unique (employee_id, date) where deleted_at is null
 ```
 
+### afternoon_settlements
+
+Append-only, escrita solo por `close_period`, con el mismo contrato que `bonus_task_settlements`:
+una fila por persona y fecha, nunca dos, porque la tarde se paga una vez (sección 5e).
+
+```
+period_id       uuid fk periods      -- el cierre que la liquidó
+assignment_id   uuid fk assignments
+employee_id     uuid fk employees
+date            date
+amount          int                  -- >= 0
+
+unique (employee_id, date) where deleted_at is null
+```
+
+### shift_settings
+
+Una sola fila, como `attendance_settings`. Todos los miembros la leen, porque el supervisor pinta la
+planilla con ella; solo el admin la escribe.
+
+```
+afternoon_color  text not null   -- '#rrggbb' en minúsculas, el mismo formato que bonus_tasks.color
+```
+
 ### cap_overrides
 
 Append-only. Registra la validación explícita del admin cuando un día se liquida por encima del
@@ -829,6 +938,8 @@ previous_position_id, new_position_id
 previous_late, new_late                 -- null en filas anteriores al atraso
 previous_late_notified, new_late_notified
 previous_left_early, new_left_early     -- null en filas anteriores a estas marcas
+previous_bonus_task_id, new_bonus_task_id
+previous_shift, new_shift               -- null en filas anteriores al turno
 changed_by, changed_at
 acknowledged_at, acknowledged_by        -- ver "La lista de revisión", sección 7
 ```
@@ -842,7 +953,7 @@ El trigger registra **los tres movimientos**, no solo los cambios de puesto:
 
 Lo mismo para el aviso del atraso y para la salida temprana (`previous_late_notified`,
 `new_late_notified`, `previous_left_early`, `new_left_early`, nulos en filas anteriores a esas
-marcas).
+marcas), para la tarea con bono y para el turno.
 
 Una escritura que no cambia ni el puesto ni una marca no deja fila: es el no-op silencioso de la
 sección 10.
@@ -932,6 +1043,15 @@ siguiente. Eso se modela con liquidación diferida:
 - El bono de cardas de quien tiene la tarea se liquida en 0, como el de un día incompleto, y eso
   bloquea la fila para el admin igual que cualquier día liquidado.
 
+### El turno tarde al cerrar
+
+- Cerrar el período P escribe una fila en `afternoon_settlements` por cada tarde no pagada con fecha
+  `<= P.end_date`, incluidas las de períodos anteriores, salvo las que tienen tarea con bono, que se
+  pagan como tarea.
+- La base de datos rechaza el cierre si el plan no trae exactamente las tardes que se deben.
+- Una tarde no paga en la línea de cardas ni en el monto del día. Lo que esas tablas ya habían
+  congelado para esa fecha se descuenta del monto de tarde (sección 5e).
+
 Editar una asignación ya liquidada queda restringido al rol `admin` vía RLS, y el cambio
 aparece en una lista de revisión para RRHH.
 
@@ -997,7 +1117,9 @@ leen de la misma tabla y se expresan como una sola regla. Una fila de `assignmen
   trabajo en un día de monto del día) o que cuenta para los bonos del período (un puesto de
   producción o de cumplimiento en un día hábil, o una Falta sin aviso), en un período con términos;
 - su fecha cae dentro de un período cerrado con términos, la fila es posterior a su cierre, y cambia la
-  marca de atraso, en cualquier día: un atraso es un incumplimiento también en sábado.
+  marca de atraso, en cualquier día: un atraso es un incumplimiento también en sábado;
+- su fecha cae dentro de un período cerrado, la fila es posterior a su cierre, y cambia el turno: la
+  tarde se paga distinto que la mañana (sección 5e).
 
 Los cambios de feriado o de monto del día de una fecha cerrada también son ítems de revisión: la
 fila de `calendar_date_history` cuenta cuando es posterior al `closed_at` del período cerrado que
@@ -1048,15 +1170,21 @@ sea reconocible.
   o negro según cuál se lea mejor sobre ese fondo, y sus íconos siguen encima, del color del texto.
   La leyenda agrega cada tarea activa con color, con su nombre (sección 5c). Un puesto repetido
   sigue pintándose fuerte: quien tiene una tarea nunca cuenta como ocupante repetido, así que las
-  dos pinturas no coinciden.
+  dos pinturas no coinciden. Una celda de tarde se pinta con el color del turno tarde, salvo que
+  tenga una tarea con color, que gana (sección 5e). La leyenda agrega el turno tarde.
 - **Panel lateral.** Tocar un día abre su resumen, el mismo de la sección 8.2. Tocar una celda abre
   el puesto, el bono de ese día, la nota y el historial. Los puestos se eligen ahí con botones
-  agrupados, nunca escribiendo en la celda.
+  agrupados, nunca escribiendo en la celda. Esos botones asignan en la mañana. Debajo va la sección
+  "Turno tarde", plegada, con los mismos botones, que asignan en la tarde. Se abre sola si la celda
+  ya es de tarde. Está plegada porque casi todas las asignaciones son de mañana, y ese camino no debe
+  tener más ruido.
 - **Copiar columna.** El resumen del día ofrece copiar los puestos del último día
-  anterior que tenga registros. Solo llena celdas vacías: lo ya registrado no se toca.
+  anterior que tenga registros, cada uno con su turno. Solo llena celdas vacías: lo ya registrado no
+  se toca.
 - **Asignar por rango.** Para licencias, vacaciones o un puesto fijo: una persona, un puesto y un rango de fechas (todos los días, de lunes a viernes o de lunes a sábado). Se abre
   con el botón «Asignar por rango» o desde el panel de una celda, que deja puestos la persona y la
-  fecha de inicio. Reemplaza lo que haya en esos días:
+  fecha de inicio. Lleva la misma sección "Turno tarde" plegada que el panel de la celda. Reemplaza
+  lo que haya en esos días:
   - Un día que ya tiene ese puesto queda igual, con sus marcas. Solo cambia su nota si se escribe
     una nueva.
   - Un día reemplazado pierde las marcas de día incompleto, que eran del puesto anterior. Su nota se
@@ -1142,7 +1270,7 @@ La compuerta de cierre (sección 7) es la red de seguridad de esta lista, no su 
 
 - Por defecto propone el cierre del mes en curso; el rango se puede ajustar.
 - **Resumen:** trabajador, RUT, bono cardas, bono día no hábil, bono de producción, bono de
-  cumplimiento y total. Cada bono incluye su arrastre.
+  cumplimiento, tareas con bono, bono de tarde y total. Cada bono incluye su arrastre.
 - **Detalle**, para RRHH: por persona, los días del bono de cardas y del día no hábil (puesto,
   esquema, monto, arrastre), y por bono del período los días, el divisor, los incumplimientos, la
   amonestación y la parte que es arrastre.
@@ -1152,7 +1280,8 @@ La compuerta de cierre (sección 7) es la red de seguridad de esta lista, no su 
 
 Solo `admin`, que incluye a RRHH (`docs/adr/0019`): personas, catálogo de puestos (con las marcas de producción, cumplimiento e
 incumplimiento), tarifas y montos de los bonos del período (nueva vigencia), períodos e historial
-completo, y el catálogo de tareas con bono, con su color en la planilla (sección 5c).
+completo, el catálogo de tareas con bono, con su color en la planilla (sección 5c), y el monto y el
+color del turno tarde (sección 5e).
 
 La sección **Sincronización** reúne lo de Workera: estado de la última lectura, relectura por rango de
 fechas, mapeo de trabajadores, tolerancia y fechas de inicio de cada etapa (sección 5d).

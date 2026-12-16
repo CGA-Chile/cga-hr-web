@@ -111,6 +111,7 @@ export function CellPanelHost(props: CellPanelHostProps) {
             nextHref={stepHref(1)}
             freshness={cells}
             rangeHref={sheetHrefFor(query, { range: true })}
+            afternoonColor={props.afternoonColor}
             onClose={close}
           />
         </>

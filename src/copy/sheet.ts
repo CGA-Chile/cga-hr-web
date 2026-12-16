@@ -61,10 +61,12 @@ export const sheetCopy = {
     `Reparto igualitario: la línea se reparte en partes iguales entre ${count === 1 ? "1 persona" : `${count} personas`}.`,
   basisDayRate: "Bono día no hábil: todos los que trabajaron ganan lo mismo, sin importar el puesto.",
   basisTask: (task: string) => `${task}: ese día gana solo el bono de la tarea, en vez del bono de su puesto.`,
+  basisAfternoon: "Turno tarde: ese día gana solo el monto de tarde, igual en cualquier puesto.",
 
   breakdownCarding: "Cardas",
   breakdownDayRate: "Día no hábil",
   breakdownTasks: "Tareas",
+  breakdownAfternoon: "Tarde",
   breakdownOpenAll: "Abrir todos",
   breakdownCloseAll: "Cerrar todos",
   breakdownShow: (name: string) => `Ver el detalle del bono de ${name}`,
@@ -81,6 +83,8 @@ export const sheetCopy = {
   incompleteTitle: "Día incompleto",
   incompleteHint:
     "Sigue en su puesto, pero ese día no recibe bono ni cuenta para el reparto. El bono es solo para quien trabaja el día completo.",
+  incompleteAfternoonHint:
+    "En la tarde, el atraso y la salida temprana no quitan el monto de tarde. El atraso sí cuenta como incumplimiento.",
   lateGroup: "Llegó atrasado",
   withNotice: "Con aviso",
   withoutNotice: "Sin aviso",
@@ -192,6 +196,7 @@ export const sheetCopy = {
     carding: "Bono cardas",
     dayRate: "Bono día no hábil",
     tasks: "Tareas con bono",
+    afternoon: "Bono de tarde",
     production: "Bono de producción",
     compliance: "Bono de cumplimiento",
     estimated: "estimado",

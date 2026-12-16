@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { dayCopy } from "@/copy/day";
 import { sheetCopy } from "@/copy/sheet";
+import type { Shift } from "@/domain/bonus/types";
 import { isFailure, useAssignmentWriter } from "@/hooks/useAssignmentWriter";
 import type { PositionGroup } from "../day/positionGroups";
 import styles from "./SheetPanels.module.css";
@@ -11,28 +12,50 @@ type PositionPickerProps = {
   date: string;
   employeeId: string;
   positionId: string | null;
+  shift: Shift;
   note: string | null;
   groups: readonly PositionGroup[];
+  /** The afternoon shift's colour on the sheet. */
+  afternoonColor: string;
 };
 
-/**
- * The catalogue as buttons, grouped like the day view's picker. Choosing saves through the same
- * queue as every other edit; nothing asks for confirmation.
- */
-export function PositionPicker({ date, employeeId, positionId, note, groups }: PositionPickerProps) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
-  const stored = positionId ?? "";
-  const shown = isFailure(status) ? stored : (picked ?? (pendingCell ? (pendingCell.positionId ?? "") : stored));
+type Choice = { positionId: string | null; shift: Shift };
 
-  const choose = (id: string) => {
-    setPicked(id);
-    void write({ positionId: id || null, note });
+/**
+ * The catalogue as buttons, grouped like the day view's picker, and under it the same work
+ * positions for the afternoon, folded. The first list writes a morning, the second an afternoon.
+ * Choosing saves through the same queue as every other edit; nothing asks for confirmation.
+ */
+export function PositionPicker(props: PositionPickerProps) {
+  const { date, employeeId, note, groups } = props;
+  const [picked, setPicked] = useState<Choice | null>(null);
+  const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
+  const stored: Choice = { positionId: props.positionId, shift: props.shift };
+  const queued: Choice | null = pendingCell && {
+    positionId: pendingCell.positionId,
+    shift: pendingCell.shift ?? stored.shift,
+  };
+  const shown = isFailure(status) ? stored : (picked ?? queued ?? stored);
+
+  const choose = (positionId: string | null, shift: Shift) => {
+    setPicked({ positionId, shift });
+    void write({ positionId, note, shift });
   };
 
   return (
     <div className={styles.picker}>
-      <PositionOptions groups={groups} selected={shown || null} onChoose={(id) => choose(id ?? "")} />
+      <PositionOptions
+        groups={groups}
+        selected={shown.shift === "MORNING" || shown.positionId === null ? shown.positionId : undefined}
+        onChoose={(id) => choose(id, "MORNING")}
+      />
+      <AfternoonOptions
+        groups={groups}
+        selected={shown.shift === "AFTERNOON" ? (shown.positionId ?? undefined) : undefined}
+        onChoose={(id) => choose(id, "AFTERNOON")}
+        initiallyOpen={props.shift === "AFTERNOON"}
+        color={props.afternoonColor}
+      />
       {status !== "IDLE" && (
         <p role="status" className={styles.status} data-status={status}>
           {dayCopy.writeStatus[status]}

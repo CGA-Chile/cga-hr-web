@@ -39,6 +39,8 @@ type CellPanelProps = {
   rangeHref: string;
   /** Changes with every server render, so the history is read again after an edit lands. */
   freshness: unknown;
+  /** The afternoon shift's colour on the sheet. */
+  afternoonColor: string;
   onClose: () => void;
 };
 
@@ -51,15 +53,23 @@ export function CellPanel(props: CellPanelProps) {
   const { date, employeeId } = selection;
   const marks = assignment ? describeMarks(assignment, (id) => bonusTasksById.get(id)?.name ?? "") : null;
   const offeredTasks = bonusTasks.filter((task) => task.active || task.id === assignment?.bonus_task_id);
-  const onTask = bonus?.basis.scheme === "TASK";
-  const incomplete = !onTask && assignment !== null && (assignment.late || assignment.left_early);
+  // A task and an afternoon are paid whatever the attendance marks say.
+  const paidApart = bonus?.basis.scheme === "TASK" || bonus?.basis.scheme === "AFTERNOON";
+  const incomplete = !paidApart && assignment !== null && (assignment.late || assignment.left_early);
+  const positionName = assignment ? (positionsById.get(assignment.position_id)?.name ?? "") : null;
 
   return (
     <Drawer title={`${fullName(employee)} · ${formatLongDate(date)}`} onClose={props.onClose} closeLabel={dayCopy.close}>
       <dl className={styles.facts}>
         <div>
           <dt>{sheetCopy.position}</dt>
-          <dd>{assignment ? (positionsById.get(assignment.position_id)?.name ?? "") : sheetCopy.noPosition}</dd>
+          <dd>
+            {positionName === null
+              ? sheetCopy.noPosition
+              : assignment?.shift === "AFTERNOON"
+                ? sheetCopy.inAfternoon(positionName)
+                : positionName}
+          </dd>
         </div>
         {bonus !== undefined && (
           <div>
@@ -97,8 +107,10 @@ export function CellPanel(props: CellPanelProps) {
         date={date}
         employeeId={employeeId}
         positionId={assignment?.position_id ?? null}
+        shift={assignment?.shift ?? "MORNING"}
         note={assignment?.note ?? null}
         groups={positionGroups}
+        afternoonColor={props.afternoonColor}
       />
       {assignment && positionsById.get(assignment.position_id)?.type === "WORK" && (
         <IncompleteDayMarks
@@ -109,6 +121,7 @@ export function CellPanel(props: CellPanelProps) {
           late={assignment.late}
           lateNotified={assignment.late_notified}
           leftEarly={assignment.left_early}
+          afternoon={assignment.shift === "AFTERNOON"}
         />
       )}
       {assignment && positionsById.get(assignment.position_id)?.type === "WORK" && offeredTasks.length > 0 && (
@@ -163,6 +176,7 @@ export function CellPanel(props: CellPanelProps) {
 
 function describeBasis(basis: BonusBasis, taskName: (id: string) => string): string {
   if (basis.scheme === "TASK") return sheetCopy.basisTask(taskName(basis.bonusTaskId));
+  if (basis.scheme === "AFTERNOON") return sheetCopy.basisAfternoon;
   if (basis.scheme === "EQUAL_SHARE") return sheetCopy.basisEqualShare(basis.sharedBy);
   return basis.scheme === "DAY_RATE" ? sheetCopy.basisDayRate : sheetCopy.basisPositionRate;
 }

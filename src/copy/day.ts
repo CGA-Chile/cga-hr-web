@@ -46,6 +46,8 @@ export const dayCopy = {
   markedBonusTask: (task: string) => `Tarea: ${task}`,
   unmarkedBonusTask: (task: string) => `Se quitó la tarea: ${task}`,
   bonusTaskSuffix: (task: string) => `(${task})`,
+  movedToShift: { MORNING: "Pasó al turno mañana", AFTERNOON: "Pasó al turno tarde" },
+  shiftSuffix: { MORNING: "(mañana)", AFTERNOON: "(tarde)" },
   unknownUser: "alguien",
   note: "Nota",
   saveNote: "Guardar nota",

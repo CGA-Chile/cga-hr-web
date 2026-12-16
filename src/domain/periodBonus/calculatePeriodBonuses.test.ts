@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarDate, IsoDate } from "@/domain/bonus/types";
 import { addDays, weekdayOf } from "@/utils/chileDate";
+import { calculateDailyBonus } from "@/domain/bonus/calculateDailyBonus";
 import { calculatePeriodBonuses } from "./calculatePeriodBonuses";
 import type { PeriodBonusAmounts, PeriodBonusAssignment, PeriodBonusInput, PeriodBonusPosition } from "./types";
 
@@ -210,5 +211,37 @@ describe("the period bonuses", () => {
   it("lists a reprimanded employee with no assignments, so the reprimand is frozen with the rest", () => {
     const days = weekdays(MONDAY, 5);
     expect(juanIn(periodOf(days, { reprimanded: new Set([JUAN]) }))).toMatchObject({ reprimanded: true, production: 0 });
+  });
+});
+
+describe("the afternoon shift and the period bonuses", () => {
+  /** The rows as the sheet holds them, shift included: the period bonuses read only the position. */
+  const inAfternoon = (assignments: PeriodBonusAssignment[]) =>
+    assignments.map((assignment) => ({ ...assignment, shift: "AFTERNOON" as const }));
+
+  it("P22: a late arrival in the afternoon is a strike, and the afternoon is still paid", () => {
+    const days = weekdays(MONDAY, 21);
+    const assignments = [...on(days.slice(1), RIETER), ...inAfternoon(on(days.slice(0, 1), RIETER, true))];
+    const lateAfternoon = calculateDailyBonus({
+      assignments: [{ employeeId: JUAN, positionId: RIETER.id, late: true, leftEarly: false, bonusTaskId: null, shift: "AFTERNOON" }],
+      positions: [{ id: RIETER.id, bonusEligible: true, triggersEqualShare: false, absence: false }],
+      settings: { dailyCap: 15_000, maxAmountPerPerson: 2_500, positionRates: new Map(), dayRates: null, taskRates: new Map(), afternoonRate: 5_000 },
+      dayRate: null,
+    });
+
+    expect(juanIn(periodOf(days, { assignments }))).toMatchObject({ strikes: 1, compliance: 12_600 - 1_500 });
+    expect(lateAfternoon.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("P23: a working day in the afternoon on RIETER adds to production and compliance like a morning", () => {
+    const days = weekdays(MONDAY, 21);
+    const assignments = [...on(days.slice(1), RIETER), ...inAfternoon(on(days.slice(0, 1), RIETER))];
+
+    expect(juanIn(periodOf(days, { assignments }))).toMatchObject({
+      productionDays: 21,
+      complianceDays: 21,
+      production: 21_000,
+      compliance: 12_600,
+    });
   });
 });

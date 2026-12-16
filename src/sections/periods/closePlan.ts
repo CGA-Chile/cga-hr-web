@@ -1,9 +1,17 @@
 import type { BonusScheme, IsoDate } from "@/domain/bonus/types";
 import { planPeriodBonusClose } from "@/domain/periodBonus/planPeriodBonusClose";
 import type { PeriodBonusClosePlan } from "@/domain/periodBonus/types";
+import { planAfternoonSettlements } from "@/domain/settlement/planAfternoonSettlements";
 import { planClose } from "@/domain/settlement/planClose";
 import { planTaskSettlements } from "@/domain/settlement/planTaskSettlements";
-import type { ClosePlan, OwedTask, SettlementDay, TaskSettlementPlan } from "@/domain/settlement/types";
+import type {
+  AfternoonSettlementPlan,
+  ClosePlan,
+  OwedAfternoon,
+  OwedTask,
+  SettlementDay,
+  TaskSettlementPlan,
+} from "@/domain/settlement/types";
 import {
   calculateDates,
   loadBonusPositions,
@@ -29,6 +37,8 @@ export type LoadedClosePlan = {
   periodBonuses: PeriodBonusClosePlan;
   /** The bonus tasks this close settles, its own and carried over. */
   taskSettlements: TaskSettlementPlan;
+  /** The afternoons this close settles, its own and carried over. */
+  afternoonSettlements: AfternoonSettlementPlan;
   /** The scheme each date with something to settle was calculated under. */
   schemes: ReadonlyMap<IsoDate, BonusScheme>;
   canClose: boolean;
@@ -41,13 +51,14 @@ export type LoadedClosePlan = {
  * pays: the line on an ordinary date, everyone who worked on a day-rate date.
  */
 export async function loadClosePlan(supabase: ServerSupabase, period: Period): Promise<LoadedClosePlan> {
-  const [dateSet, positions, versions, validations, periodBonusInput, owedTasks] = await Promise.all([
+  const [dateSet, positions, versions, validations, periodBonusInput, owedTasks, owedAfternoons] = await Promise.all([
     loadUnsettledDates(supabase, period.end_date),
     loadBonusPositions(supabase),
     loadSettingsVersions(supabase),
     supabase.from("cap_overrides").select("date, approved_amount").eq("period_id", period.id).is("deleted_at", null),
     loadPeriodBonusCloseInput(supabase, period),
     loadOwedTasks(supabase, period.end_date),
+    loadOwedAfternoons(supabase, period.end_date),
   ]);
   const dates = [...dateSet].sort();
   const [inRange, calendar] = dates.length
@@ -79,8 +90,18 @@ export async function loadClosePlan(supabase: ServerSupabase, period: Period): P
     owed: owedTasks,
     versions,
   });
+  const afternoonSettlements = planAfternoonSettlements({
+    startDate: period.start_date,
+    endDate: period.end_date,
+    owed: owedAfternoons,
+    versions,
+  });
   const unpricedDates = [
-    ...new Set([...calculated.filter((day) => !day.result).map((day) => day.date), ...taskSettlements.unpricedDates]),
+    ...new Set([
+      ...calculated.filter((day) => !day.result).map((day) => day.date),
+      ...taskSettlements.unpricedDates,
+      ...afternoonSettlements.unpricedDates,
+    ]),
   ].sort();
 
   const plan = planClose({
@@ -105,6 +126,7 @@ export async function loadClosePlan(supabase: ServerSupabase, period: Period): P
     settlements,
     periodBonuses,
     taskSettlements,
+    afternoonSettlements,
     schemes: new Map(days.map((day) => [day.date, day.calculation.scheme])),
     canClose: plan.canClose && unpricedDates.length === 0,
   };
@@ -133,6 +155,27 @@ async function loadOwedTasks(supabase: ServerSupabase, endDate: IsoDate): Promis
         ]
       : [],
   );
+}
+
+async function loadOwedAfternoons(supabase: ServerSupabase, endDate: IsoDate): Promise<OwedAfternoon[]> {
+  const rows = await fetchAllRows((first, last) =>
+    supabase
+      .from("afternoon_owed_days")
+      .select("assignment_id, date, employee_id, paid_amount")
+      .lte("date", endDate)
+      .order("assignment_id")
+      .range(first, last),
+  );
+  return rows.flatMap((row) =>
+    row.assignment_id && row.date && row.employee_id && row.paid_amount !== null
+      ? [{ assignmentId: row.assignment_id, date: row.date, employeeId: row.employee_id, paidAmount: row.paid_amount }]
+      : [],
+  );
+}
+
+/** close_period's p_afternoon_settlements, in the database's column names. */
+export function afternoonSettlementArgument(plan: AfternoonSettlementPlan): Json {
+  return plan.toSettle.map((entry) => ({ assignment_id: entry.assignmentId, amount: entry.amount }));
 }
 
 /** close_period's p_task_settlements, in the database's column names. */

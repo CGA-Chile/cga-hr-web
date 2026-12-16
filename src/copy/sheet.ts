@@ -93,6 +93,9 @@ export const sheetCopy = {
   historyLoading: "Cargando cambios…",
   historyFailed: "No se pudieron cargar los cambios. Revisa la señal y vuelve a abrir la celda.",
   clearPosition: "Vaciar",
+  afternoonTitle: "Turno tarde",
+  afternoonHint: "Para quien trabaja en la tarde. Ese día gana solo el monto de tarde, en cualquier puesto.",
+  inAfternoon: (position: string) => `${position} en la tarde`,
   previousDay: "← Día anterior",
   nextDay: "Día siguiente →",
   openDayView: "Abrir este día en la vista Día",
@@ -148,7 +151,7 @@ export const sheetCopy = {
   rangePreviewTitle: "Qué va a cambiar",
   rangeSpan: (count: number, which: RangeDays, from: string, to: string) =>
     `${count === 1 ? "1 día" : `${count} días ${RANGE_DAYS_TEXT[which]}`}, ${from === to ? `el ${from}` : `del ${from} al ${to}`}`,
-  rangeReplace: (count: number) => `Reemplaza ${days(count)} que ya tenían otro puesto.`,
+  rangeReplace: (count: number) => `Reemplaza ${days(count)} que ya tenían otro puesto u otro turno.`,
   rangeClear: (count: number) => `Deja ${count === 1 ? "vacío 1 día" : `vacíos ${count} días`} que tenían puesto.`,
   rangeFill: (count: number) => `Llena ${count === 1 ? "1 día vacío" : `${count} días vacíos`}.`,
   rangeNoteOnly: (count: number) => `Cambia la nota de ${days(count)} que ya tenían ese puesto.`,

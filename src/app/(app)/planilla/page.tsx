@@ -23,6 +23,7 @@ import { personBonuses } from "@/sections/sheet/personBonuses";
 import { DayPanel, PeriodEndPanel } from "@/sections/sheet/SheetPanels";
 import { datesOf, resolveSheetRanges, resolveWeek } from "@/sections/sheet/sheetRange";
 import { SheetView } from "@/sections/sheet/SheetView";
+import { loadAfternoonColor } from "@/sections/shift/queries";
 import { addDays, isIsoDate, todayInChile } from "@/utils/chileDate";
 import { loadCurrentProfile, seesAmounts } from "@/utils/supabase/currentProfile";
 import { createSupabaseServerClient } from "@/utils/supabase/server";
@@ -77,17 +78,27 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
 
   // A role without amounts gets no calculation at all: the database would refuse it the rates.
   const positions = await loadPositions(supabase);
-  const [{ employees, assignments }, dailyBonuses, anomalousDateCount, calendar, versions, reprimands, bonusTasks, mismatchOf] =
-    await Promise.all([
-      loadRangeRows(supabase, addDays(start, -LOOK_BACK_DAYS), end),
-      showAmounts ? loadDailyBonuses(supabase, start, end) : [],
-      (showAmounts ? loadAnomalousDates(supabase) : loadDuplicateDates(supabase)).then((dates) => dates.length),
-      loadCalendar(supabase, start, end),
-      showAmounts ? loadSettingsVersions(supabase) : [],
-      showAmounts && period ? loadReprimands(supabase, period.id) : new Map<string, string | null>(),
-      loadBonusTasks(supabase),
-      loadMismatchOf(supabase, start, end, new Map(positions.map((position) => [position.id, position]))),
-    ]);
+  const [
+    { employees, assignments },
+    dailyBonuses,
+    anomalousDateCount,
+    calendar,
+    versions,
+    reprimands,
+    bonusTasks,
+    mismatchOf,
+    afternoonColor,
+  ] = await Promise.all([
+    loadRangeRows(supabase, addDays(start, -LOOK_BACK_DAYS), end),
+    showAmounts ? loadDailyBonuses(supabase, start, end) : [],
+    (showAmounts ? loadAnomalousDates(supabase) : loadDuplicateDates(supabase)).then((dates) => dates.length),
+    loadCalendar(supabase, start, end),
+    showAmounts ? loadSettingsVersions(supabase) : [],
+    showAmounts && period ? loadReprimands(supabase, period.id) : new Map<string, string | null>(),
+    loadBonusTasks(supabase),
+    loadMismatchOf(supabase, start, end, new Map(positions.map((position) => [position.id, position]))),
+    loadAfternoonColor(supabase),
+  ]);
   const inRange = assignments.filter((assignment) => assignment.date >= start);
   const reprimanded = new Set(reprimands.keys());
   const bonusPositions = positions.map(toBonusPosition);
@@ -149,6 +160,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
             positions={positions}
             bonusTasks={bonusTasks}
             mayChangePaid={profile?.role === "admin"}
+            afternoonColor={afternoonColor}
           >
             <SheetGrid
               sheet={sheet}

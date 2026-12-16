@@ -47,10 +47,12 @@ type PositionOptionsProps = {
   /** Null is «Vaciar»; undefined is nothing chosen yet. */
   selected: string | null | undefined;
   onChoose: (positionId: string | null) => void;
+  /** False leaves «Vaciar» out. */
+  clearable?: boolean;
 };
 
 /** The catalogue as buttons, grouped, with «Vaciar» last. Shared by a single cell and a range. */
-export function PositionOptions({ groups, selected, onChoose }: PositionOptionsProps) {
+export function PositionOptions({ groups, selected, onChoose, clearable = true }: PositionOptionsProps) {
   return (
     <>
       {groups.map((group) => (
@@ -71,11 +73,51 @@ export function PositionOptions({ groups, selected, onChoose }: PositionOptionsP
           </div>
         </fieldset>
       ))}
-      <div className={styles.options}>
-        <button type="button" aria-pressed={selected === null} onClick={() => onChoose(null)} className={styles.option}>
-          {sheetCopy.clearPosition}
-        </button>
-      </div>
+      {clearable && (
+        <div className={styles.options}>
+          <button type="button" aria-pressed={selected === null} onClick={() => onChoose(null)} className={styles.option}>
+            {sheetCopy.clearPosition}
+          </button>
+        </div>
+      )}
     </>
+  );
+}
+
+type AfternoonOptionsProps = {
+  groups: readonly PositionGroup[];
+  /** The position chosen in the afternoon; undefined when the choice is a morning or none. */
+  selected: string | undefined;
+  onChoose: (positionId: string) => void;
+  /** Opens by itself when the cell or the range is already an afternoon. */
+  initiallyOpen: boolean;
+  /** The afternoon's colour on the sheet, so the section reads like the cell it will paint. */
+  color: string;
+};
+
+/**
+ * The same work positions, for the afternoon shift, folded: almost every assignment is a morning,
+ * and that path must carry no extra noise (docs/DOMAIN.md §8.0). An absence has no shift and the
+ * database would store it as a morning, so absences and «Vaciar» stay in the morning list.
+ */
+export function AfternoonOptions({ groups, selected, onChoose, initiallyOpen, color }: AfternoonOptionsProps) {
+  // Read once: the user folds and unfolds it from there, and a save does not fold it back.
+  const [open] = useState(initiallyOpen);
+  return (
+    <details className={styles.shift} open={open}>
+      <summary className={styles.shiftSummary}>
+        <span className={styles.taskColor} style={{ background: color }} />
+        {sheetCopy.afternoonTitle}
+      </summary>
+      <div className={styles.picker}>
+        <p className={styles.muted}>{sheetCopy.afternoonHint}</p>
+        <PositionOptions
+          groups={groups.filter((group) => group.key !== "ABSENCE")}
+          selected={selected}
+          onChoose={(id) => id && onChoose(id)}
+          clearable={false}
+        />
+      </div>
+    </details>
   );
 }

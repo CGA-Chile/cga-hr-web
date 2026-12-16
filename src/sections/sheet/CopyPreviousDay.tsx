@@ -8,9 +8,9 @@ import type { ColumnCopy } from "./sheetModel";
 import styles from "./SheetPanels.module.css";
 
 /**
- * Fills the date's empty cells with the previous working date's positions, the column copy the
- * sheet was used for. Each cell is an ordinary queued edit, so it works offline and lands in the
- * history; a cell that already holds something is never touched.
+ * Fills the date's empty cells with the previous working date's positions, each in the shift it
+ * had: the column copy the sheet was used for. Each cell is an ordinary queued edit, so it works
+ * offline and lands in the history; a cell that already holds something is never touched.
  */
 export function CopyPreviousDay({ date, copy: { from, cells } }: { date: string; copy: ColumnCopy }) {
   const { enqueue } = usePendingWrites();
@@ -22,7 +22,7 @@ export function CopyPreviousDay({ date, copy: { from, cells } }: { date: string;
   const fill = async () => {
     setCopied(true);
     for (const cell of cells) {
-      await enqueue({ date, employeeId: cell.employeeId, positionId: cell.positionId, note: null });
+      await enqueue({ date, employeeId: cell.employeeId, positionId: cell.positionId, note: null, shift: cell.shift });
     }
   };
 

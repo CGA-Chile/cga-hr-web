@@ -40,7 +40,7 @@ export async function loadSettingsVersions(supabase: ServerSupabase): Promise<Bo
     await supabase
       .from("bonus_settings")
       .select(
-        "effective_from, effective_to, daily_cap, max_amount_per_person, saturday_day_rate, sunday_day_rate, holiday_day_rate, bonus_position_rates(position_id, amount, deleted_at), bonus_task_rates(bonus_task_id, amount, deleted_at)",
+        "effective_from, effective_to, daily_cap, max_amount_per_person, saturday_day_rate, sunday_day_rate, holiday_day_rate, afternoon_rate, bonus_position_rates(position_id, amount, deleted_at), bonus_task_rates(bonus_task_id, amount, deleted_at)",
       )
       .is("deleted_at", null),
   );
@@ -53,6 +53,7 @@ export async function loadSettingsVersions(supabase: ServerSupabase): Promise<Bo
       row.saturday_day_rate !== null && row.sunday_day_rate !== null && row.holiday_day_rate !== null
         ? { saturday: row.saturday_day_rate, sunday: row.sunday_day_rate, holiday: row.holiday_day_rate }
         : null,
+    afternoonRate: row.afternoon_rate,
     positionRates: new Map(
       row.bonus_position_rates
         .filter((rate) => rate.deleted_at === null)
@@ -70,7 +71,7 @@ export async function loadLiveAssignments(supabase: ServerSupabase, from: IsoDat
   const rows = await fetchAllRows((first, last) =>
     supabase
       .from("assignments")
-      .select("id, date, employee_id, position_id, settled_amount, late, left_early, bonus_task_id")
+      .select("id, date, employee_id, position_id, settled_amount, late, left_early, bonus_task_id, shift")
       .gte("date", from)
       .lte("date", to)
       .is("deleted_at", null)

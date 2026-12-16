@@ -13,6 +13,7 @@ const SETTINGS: BonusSettingsVersion = {
   positionRates: new Map(),
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
 };
 const RIETER: PeriodBonusPosition = { id: "rieter", absence: false, production: true, compliance: true, strike: false };
 
@@ -24,12 +25,13 @@ function day(date: string, scheme: "POSITION_RATE" | "DAY_RATE", amount: number,
     result: {
       scheme,
       perEmployee: [
-        { employeeId: "ana", positionId: "rieter", amount, late: false, leftEarly: false, bonusTaskId: null },
-        { employeeId: "bruno", positionId: "rieter", amount: 999, late: false, leftEarly: false, bonusTaskId: null },
+        { employeeId: "ana", positionId: "rieter", amount, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+        { employeeId: "bruno", positionId: "rieter", amount: 999, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
       ],
       total: amount + 999,
       anomalies: [],
       taskBonuses,
+      afternoonBonuses: [],
     },
   };
 }

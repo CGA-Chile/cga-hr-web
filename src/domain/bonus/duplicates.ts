@@ -5,8 +5,12 @@ export type DuplicatedPosition = { positionId: string; occupantCount: number };
 
 /**
  * Rate-bearing positions held by more than one person on a date. Scheme triggers and positions off
- * the line legitimately hold several people, and neither an incomplete day nor a day on a bonus
- * task is an occupant. Needs no settings, so it serves the roles that never see an amount.
+ * the line legitimately hold several people, and neither an incomplete day, a day on a bonus task
+ * nor an afternoon is an occupant. Needs no settings, so it serves the roles that never see an amount.
+ *
+ * Assumption, docs/DOMAIN.md §5e, to confirm with HR: two people on one position in the afternoon
+ * are not a duplicate either. `earnsDailyBonus` leaves every afternoon out here, so if HR answers
+ * otherwise, this is the one place to count the afternoon's occupants apart from the morning's.
  */
 export function findDuplicatedPositions(
   assignments: readonly BonusAssignment[],

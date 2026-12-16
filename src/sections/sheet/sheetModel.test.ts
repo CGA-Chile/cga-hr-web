@@ -12,6 +12,7 @@ const SETTINGS: BonusSettingsVersion = {
   positionRates: new Map(),
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
 };
 
 function employee(id: string, firstName: string, active = true): Employee {
@@ -30,6 +31,7 @@ function assignment(date: string, employeeId: string, positionId: string): Assig
     late_notified: null,
     left_early: false,
     bonus_task_id: null,
+    shift: "MORNING",
   };
 }
 
@@ -62,19 +64,21 @@ describe("buildSheet", () => {
       bonus("2026-09-01", {
         scheme: "POSITION_RATE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 800,
         anomalies: [{ kind: "DUPLICATE_OCCUPANCY", positionId: "RIE", occupantCount: 2, affectsAmount: true }],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-02", {
         scheme: "POSITION_RATE",
-        perEmployee: [{ employeeId: "ana", positionId: "ACM", amount: 400, late: false, leftEarly: false, bonusTaskId: null }],
+        perEmployee: [{ employeeId: "ana", positionId: "ACM", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" }],
         total: 400,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
     ],
     positions: POSITIONS,
@@ -141,29 +145,32 @@ describe("the breakdown under each row", () => {
       bonus("2026-09-04", {
         scheme: "EQUAL_SHARE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 300, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "ACM", amount: 0, late: true, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 300, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "ACM", amount: 0, late: true, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 300,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-05", {
         scheme: "DAY_RATE",
-        perEmployee: [{ employeeId: "ana", positionId: "BOD", amount: 900, late: false, leftEarly: false, bonusTaskId: null }],
+        perEmployee: [{ employeeId: "ana", positionId: "BOD", amount: 900, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" }],
         total: 900,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-07", {
         scheme: "POSITION_RATE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 200, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "ACM", amount: 150, late: false, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 200, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "ACM", amount: 150, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 350,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
     ],
     positions: POSITIONS,
@@ -198,10 +205,11 @@ describe("the breakdown under each row", () => {
       dailyBonuses: [
         bonus("2026-09-07", {
           scheme: "POSITION_RATE",
-          perEmployee: [{ employeeId: "ana", positionId: "RIE", amount: 0, late: false, leftEarly: false, bonusTaskId: "truck" }],
+          perEmployee: [{ employeeId: "ana", positionId: "RIE", amount: 0, late: false, leftEarly: false, bonusTaskId: "truck", shift: "MORNING" }],
           total: 0,
           anomalies: [],
           taskBonuses: [{ employeeId: "ana", positionId: "RIE", bonusTaskId: "truck", amount: 3_000 }],
+          afternoonBonuses: [],
         }),
       ],
       positions: POSITIONS,

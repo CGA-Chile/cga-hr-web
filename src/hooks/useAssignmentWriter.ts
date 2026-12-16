@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import type { Shift } from "@/domain/bonus/types";
 import { usePendingWrites, type Outcome } from "./usePendingWrites";
 
 /**
- * A cell's new state. A mark left out keeps what is stored: only the incomplete-day and task buttons
- * send them. The database clears the notice with the late mark, and every mark and task on an absence.
+ * A cell's new state. A mark or shift left out keeps what is stored: only the incomplete-day, task
+ * and position buttons send them. The database clears the notice with the late mark, and every mark and task on an absence.
  */
 export type CellState = {
   positionId: string | null;
@@ -15,6 +16,8 @@ export type CellState = {
   leftEarly?: boolean;
   /** Null removes the task. */
   bonusTaskId?: string | null;
+  /** Left out keeps the stored shift; a new cell is a morning. */
+  shift?: Shift;
 };
 export type WriteStatus = "IDLE" | "SAVING" | "QUEUED" | Outcome;
 

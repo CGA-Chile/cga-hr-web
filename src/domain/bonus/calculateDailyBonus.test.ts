@@ -35,6 +35,7 @@ const SETTINGS: BonusSettings = {
   maxAmountPerPerson: 2_500,
   dayRates: null,
   taskRates: new Map([["unloading", 3_000]]),
+  afternoonRate: 5_000,
   positionRates: new Map([
     [RIETER.id, 4_000],
     [ACM.id, 4_000],
@@ -46,7 +47,7 @@ const SETTINGS: BonusSettings = {
 let nextEmployee = 0;
 function assign(position: BonusPosition): BonusAssignment {
   nextEmployee += 1;
-  return { employeeId: `employee-${nextEmployee}`, positionId: position.id, late: false, leftEarly: false, bonusTaskId: null };
+  return { employeeId: `employee-${nextEmployee}`, positionId: position.id, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" };
 }
 
 function calculate(assignments: BonusAssignment[], settings: BonusSettings = SETTINGS) {
@@ -330,7 +331,7 @@ describe("a late arrival is on the sheet but not on the line", () => {
     const person = late(RIETER);
 
     expect(calculate([person]).perEmployee).toEqual([
-      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: true, leftEarly: false, bonusTaskId: null },
+      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: true, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
     ]);
   });
 
@@ -406,7 +407,7 @@ describe("leaving early is an incomplete day, paid like a late arrival", () => {
     const person = { ...leftEarly(RIETER), late: true };
 
     expect(calculate([person]).perEmployee).toEqual([
-      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: true, leftEarly: true, bonusTaskId: null },
+      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: true, leftEarly: true, bonusTaskId: null, shift: "MORNING" },
     ]);
   });
 });
@@ -485,7 +486,7 @@ describe("a bonus task is the person's only bonus that day", () => {
     const person = onTask(RIETER);
 
     expect(calculate([person]).perEmployee).toEqual([
-      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: false, leftEarly: false, bonusTaskId: UNLOADING },
+      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: false, leftEarly: false, bonusTaskId: UNLOADING, shift: "MORNING" },
     ]);
   });
 
@@ -497,5 +498,104 @@ describe("a bonus task is the person's only bonus that day", () => {
     const noTaskRates: BonusSettings = { ...SETTINGS, taskRates: new Map() };
 
     expect(() => calculate([onTask(BODEGA)], noTaskRates)).toThrow(/No rate in force for bonus task/);
+  });
+});
+
+describe("an afternoon is off the carding line and earns only the afternoon rate", () => {
+  const inAfternoon = (position: BonusPosition): BonusAssignment => ({ ...assign(position), shift: "AFTERNOON" });
+  const FULL_LINE = [RIETER, ACM, ENCAJADOR_ACM, ALIMENTADOR_RIETER];
+
+  it("case 34: the morning line pays its rates, the afternoon on ACM is no duplicate and is paid apart", () => {
+    const person = inAfternoon(ACM);
+    const result = calculate([...FULL_LINE.map(assign), person]);
+
+    expect(result.scheme).toBe("POSITION_RATE");
+    expect(amounts(result)).toEqual([4_000, 4_000, 4_000, 3_000, 0]);
+    expect(result.total).toBe(15_000);
+    expect(result.anomalies).toEqual([]);
+    expect(result.afternoonBonuses).toEqual([{ employeeId: person.employeeId, positionId: ACM.id, amount: 5_000 }]);
+  });
+
+  it("case 35: an afternoon on a scheme trigger does not switch the line to equal share", () => {
+    const result = calculate([...FULL_LINE.map(assign), inAfternoon(PACKING_ACM)]);
+
+    expect(result.scheme).toBe("POSITION_RATE");
+    expect(amounts(result)).toEqual([4_000, 4_000, 4_000, 3_000, 0]);
+    expect(result.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("case 36: under equal share the afternoon does not count toward n", () => {
+    const result = calculate([...FULL_LINE.map(assign), assign(PACKING_ACM), inAfternoon(ACM)]);
+
+    expect(result.scheme).toBe("EQUAL_SHARE");
+    expect(amounts(result)).toEqual([2_500, 2_500, 2_500, 2_500, 2_500, 0]);
+    expect(result.total).toBe(12_500);
+    expect(result.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("case 37: pays any work position, off the line too", () => {
+    const result = calculate([inAfternoon(BODEGA)]);
+
+    expect(result.total).toBe(0);
+    expect(result.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("case 38: arriving late or leaving early does not take the afternoon away", () => {
+    const person = { ...inAfternoon(RIETER), late: true, leftEarly: true };
+
+    expect(calculate([person]).afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("case 39: a bonus task wins, so the afternoon pays nothing", () => {
+    const result = calculate([{ ...inAfternoon(RIETER), bonusTaskId: "unloading" }]);
+
+    expect(result.taskBonuses.map((task) => task.amount)).toEqual([3_000]);
+    expect(result.afternoonBonuses).toEqual([]);
+  });
+
+  it("case 40: on a day-rate date pays the afternoon rate, not the day rate", () => {
+    const person = inAfternoon(BODEGA);
+    const result = calculateDailyBonus({
+      assignments: [person, assign(BODEGA)],
+      positions: POSITIONS,
+      settings: SETTINGS,
+      dayRate: 10_000,
+    });
+
+    expect(result.scheme).toBe("DAY_RATE");
+    expect(amounts(result)).toEqual([0, 10_000]);
+    expect(result.total).toBe(10_000);
+    expect(result.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000]);
+  });
+
+  it("case 41: two people on one position in the afternoon are each paid, without a duplicate mark", () => {
+    const result = calculate([inAfternoon(ACM), inAfternoon(ACM)]);
+
+    expect(result.afternoonBonuses.map((bonus) => bonus.amount)).toEqual([5_000, 5_000]);
+    expect(result.anomalies).toEqual([]);
+  });
+
+  it("case 42: refuses an afternoon under a version with no afternoon rate rather than paying it zero", () => {
+    const noAfternoonRate: BonusSettings = { ...SETTINGS, afternoonRate: null };
+
+    expect(() => calculate([inAfternoon(BODEGA)], noAfternoonRate)).toThrow(/No afternoon rate in force/);
+  });
+
+  it("is listed on the line at zero with its shift, so the close settles the line and the summary says why", () => {
+    const person = inAfternoon(RIETER);
+
+    expect(calculate([person]).perEmployee).toEqual([
+      { employeeId: person.employeeId, positionId: RIETER.id, amount: 0, late: false, leftEarly: false, bonusTaskId: null, shift: "AFTERNOON" },
+    ]);
+  });
+
+  it("pays nothing on an absence", () => {
+    expect(calculate([inAfternoon(LICENCIA)]).afternoonBonuses).toEqual([]);
+  });
+
+  it("needs no afternoon rate on a date with no afternoon", () => {
+    const noAfternoonRate: BonusSettings = { ...SETTINGS, afternoonRate: null };
+
+    expect(calculate([assign(RIETER)], noAfternoonRate).afternoonBonuses).toEqual([]);
   });
 });

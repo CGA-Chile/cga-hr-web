@@ -10,9 +10,12 @@ export function workedFullDay(assignment: Pick<BonusAssignment, "late" | "leftEa
 }
 
 /**
- * Whether the line or the day rate pays this assignment. A bonus task is the person's only bonus
- * that day, so for the line they are treated exactly like an incomplete day.
+ * Whether the line or the day rate pays this assignment. A bonus task and an afternoon are each the
+ * person's only bonus that day, so for the line they are treated exactly like an incomplete day:
+ * not paid, not counted toward n, not an occupant, and no scheme trigger.
  */
-export function earnsDailyBonus(assignment: Pick<BonusAssignment, "late" | "leftEarly" | "bonusTaskId">): boolean {
-  return workedFullDay(assignment) && assignment.bonusTaskId === null;
+export function earnsDailyBonus(
+  assignment: Pick<BonusAssignment, "late" | "leftEarly" | "bonusTaskId" | "shift">,
+): boolean {
+  return workedFullDay(assignment) && assignment.bonusTaskId === null && assignment.shift === "MORNING";
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BonusSettingsVersion, TaskBonus } from "@/domain/bonus/types";
+import type { AfternoonBonus, BonusSettingsVersion, TaskBonus } from "@/domain/bonus/types";
 import type { PeriodBonusPosition } from "@/domain/periodBonus/types";
 import type { DailyBonus } from "@/sections/bonus/dailyBonuses";
 import { personBonuses } from "./personBonuses";
@@ -13,10 +13,17 @@ const SETTINGS: BonusSettingsVersion = {
   positionRates: new Map(),
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
 };
 const RIETER: PeriodBonusPosition = { id: "rieter", absence: false, production: true, compliance: true, strike: false };
 
-function day(date: string, scheme: "POSITION_RATE" | "DAY_RATE", amount: number, taskBonuses: TaskBonus[] = []): DailyBonus {
+function day(
+  date: string,
+  scheme: "POSITION_RATE" | "DAY_RATE",
+  amount: number,
+  taskBonuses: TaskBonus[] = [],
+  afternoonBonuses: AfternoonBonus[] = [],
+): DailyBonus {
   return {
     date,
     settings: SETTINGS,
@@ -24,12 +31,13 @@ function day(date: string, scheme: "POSITION_RATE" | "DAY_RATE", amount: number,
     result: {
       scheme,
       perEmployee: [
-        { employeeId: "ana", positionId: "rieter", amount, late: false, leftEarly: false, bonusTaskId: null },
-        { employeeId: "bruno", positionId: "rieter", amount: 999, late: false, leftEarly: false, bonusTaskId: null },
+        { employeeId: "ana", positionId: "rieter", amount, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+        { employeeId: "bruno", positionId: "rieter", amount: 999, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
       ],
       total: amount + 999,
       anomalies: [],
       taskBonuses,
+      afternoonBonuses,
     },
   };
 }
@@ -52,6 +60,7 @@ describe("personBonuses", () => {
       carding: 4_000,
       dayRate: 25_000,
       tasks: 0,
+      afternoon: 0,
       period: {
         employeeId: "ana",
         productionDays: 2,
@@ -75,5 +84,17 @@ describe("personBonuses", () => {
     ]);
 
     expect(personBonuses({ ...BASE, dailyBonuses: [withTask], amounts: null })).toMatchObject({ carding: 0, tasks: 3_000 });
+  });
+
+  it("adds the person's afternoons apart from the line, and nobody else's", () => {
+    const withAfternoons = day("2026-10-06", "POSITION_RATE", 0, [], [
+      { employeeId: "ana", positionId: "rieter", amount: 5_000 },
+      { employeeId: "bruno", positionId: "rieter", amount: 5_000 },
+    ]);
+
+    expect(personBonuses({ ...BASE, dailyBonuses: [withAfternoons], amounts: null })).toMatchObject({
+      carding: 0,
+      afternoon: 5_000,
+    });
   });
 });

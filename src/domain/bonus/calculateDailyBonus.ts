@@ -1,4 +1,5 @@
 import type {
+  AfternoonBonus,
   BonusAssignment,
   BonusPosition,
   BonusScheme,
@@ -9,6 +10,7 @@ import type {
   EmployeeBonus,
   TaskBonus,
 } from "./types";
+import { afternoonRate } from "./afternoonRate";
 import { findDuplicatedPositions } from "./duplicates";
 import { earnsDailyBonus } from "./fullDay";
 import { taskRate } from "./taskRate";
@@ -25,14 +27,18 @@ type ResolvedAssignment = BonusAssignment & { position: BonusPosition };
  * the close gate's job.
  *
  * A bonus task replaces both for that person: the line and the day rate treat them as an
- * incomplete day, and the task pays its own amount, outside the line's total and the cap.
+ * incomplete day, and the task pays its own amount, outside the line's total and the cap. An
+ * afternoon does the same with the afternoon rate, unless it holds a task, which wins.
  */
 export function calculateDailyBonus(input: DailyBonusInput): DailyBonusResult {
   const resolved = resolvePositions(input);
   const eligible = resolved.filter((assignment) => assignment.position.bonusEligible);
   const onLine = eligible.filter(earnsDailyBonus);
   const taskBonuses = payTasks(resolved, input.settings);
-  if (input.dayRate !== null) return { ...payDayRate(input, resolved, input.dayRate), taskBonuses };
+  const afternoonBonuses = payAfternoons(resolved, input.settings);
+  if (input.dayRate !== null) {
+    return { ...payDayRate(input, resolved, input.dayRate), taskBonuses, afternoonBonuses };
+  }
 
   const scheme = deriveScheme(onLine);
   const equalShare = equalShareAmount(input.settings, onLine.length);
@@ -50,15 +56,23 @@ export function calculateDailyBonus(input: DailyBonusInput): DailyBonusResult {
       ...findAboveDailyCap(total, input.settings),
     ],
     taskBonuses,
+    afternoonBonuses,
   };
 }
 
-/** The daily cap does not apply: the day rate is a fixed amount per person, not a shared pot. */
+/**
+ * The daily cap does not apply: the day rate is a fixed amount per person, not a shared pot.
+ *
+ * Assumption, docs/DOMAIN.md §5e, to confirm with HR: an afternoon on a Saturday, Sunday or holiday
+ * earns the afternoon rate, not the day rate. `toBonus` lists it here at zero, through
+ * `earnsDailyBonus`, and `payAfternoons` pays it on every date. If HR answers otherwise, this is
+ * the place to pay it the day rate, and `payAfternoons` to skip day-rate dates.
+ */
 function payDayRate(
   input: DailyBonusInput,
   resolved: readonly ResolvedAssignment[],
   dayRate: number,
-): Omit<DailyBonusResult, "taskBonuses"> {
+): Omit<DailyBonusResult, "taskBonuses" | "afternoonBonuses"> {
   const perEmployee = resolved
     .filter((assignment) => !assignment.position.absence)
     .map((assignment) => toBonus(assignment, dayRate));
@@ -79,7 +93,19 @@ function payTasks(resolved: readonly ResolvedAssignment[], settings: BonusSettin
   );
 }
 
-/** An incomplete day, or a day on a bonus task, is listed at zero whatever the scheme would pay. */
+/**
+ * Late and early marks do not take an afternoon away. A bonus task wins, so its holder is paid in
+ * the task bonuses only. An absence is never an afternoon: the database stores it as a morning.
+ */
+function payAfternoons(resolved: readonly ResolvedAssignment[], settings: BonusSettings): AfternoonBonus[] {
+  return resolved.flatMap(({ employeeId, positionId, bonusTaskId, shift, position }) =>
+    shift === "AFTERNOON" && bonusTaskId === null && !position.absence
+      ? [{ employeeId, positionId, amount: afternoonRate(settings) }]
+      : [],
+  );
+}
+
+/** An incomplete day, a day on a bonus task or an afternoon is listed at zero whatever the scheme would pay. */
 function toBonus(assignment: ResolvedAssignment, amount: number): EmployeeBonus {
   return {
     employeeId: assignment.employeeId,
@@ -88,6 +114,7 @@ function toBonus(assignment: ResolvedAssignment, amount: number): EmployeeBonus 
     late: assignment.late,
     leftEarly: assignment.leftEarly,
     bonusTaskId: assignment.bonusTaskId,
+    shift: assignment.shift,
   };
 }
 

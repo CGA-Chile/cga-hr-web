@@ -55,7 +55,7 @@ describe("create_bonus_settings_version", () => {
     return unwrap(
       await service
         .from("bonus_settings")
-        .select("id, effective_from, effective_to")
+        .select("id, effective_from, effective_to, afternoon_rate")
         .is("effective_to", null)
         .is("deleted_at", null)
         .single(),
@@ -74,6 +74,7 @@ describe("create_bonus_settings_version", () => {
       p_saturday_day_rate: 10_000,
       p_sunday_day_rate: 10_000,
       p_holiday_day_rate: 10_000,
+      p_afternoon_rate: 6_000,
     });
 
     expect(created.error).toBeNull();
@@ -81,6 +82,7 @@ describe("create_bonus_settings_version", () => {
     expect(ended.effective_to).toBe("2029-12-31");
     const current = await currentVersion();
     expect(current.effective_from).toBe("2030-01-01");
+    expect(current.afternoon_rate).toBe(6_000);
     const rates = unwrap(
       await service.from("bonus_position_rates").select("position_id, amount").eq("bonus_settings_id", current.id),
     );
@@ -113,6 +115,10 @@ describe("create_bonus_settings_version", () => {
         [changed, 5_000],
       ]),
     );
+  });
+
+  it("keeps the afternoon rate when the new version leaves it out", async () => {
+    expect((await currentVersion()).afternoon_rate).toBe(6_000);
   });
 
   it("refuses a version that does not start after the current one", async () => {

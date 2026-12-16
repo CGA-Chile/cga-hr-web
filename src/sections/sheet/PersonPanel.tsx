@@ -58,6 +58,12 @@ export function PersonPanel({ employeeId, name, params, period, bonuses, reprima
                 <dd>{formatPesos(bonuses.tasks)}</dd>
               </div>
             )}
+            {bonuses.afternoon > 0 && (
+              <div>
+                <dt>{copy.afternoon}</dt>
+                <dd>{formatPesos(bonuses.afternoon)}</dd>
+              </div>
+            )}
             {bonuses.period && (
               <>
                 <div>

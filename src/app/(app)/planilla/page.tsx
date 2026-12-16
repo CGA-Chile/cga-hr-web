@@ -151,6 +151,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
         previousName={previousName}
         anomalousDateCount={anomalousDateCount}
         canChangeEnd={showAmounts}
+        afternoonColor={afternoonColor}
         taskColors={bonusTasks.flatMap(({ id, name, active, color }) => (active && color ? [{ id, name, color }] : []))}
         grid={
           <CellPanelHost
@@ -173,6 +174,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
               fixedDayRates={fixedDayRates}
               showAmounts={showAmounts}
               reprimanded={reprimanded}
+              afternoonColor={afternoonColor}
             />
           </CellPanelHost>
         }

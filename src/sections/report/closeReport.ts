@@ -9,9 +9,23 @@ import type { Period } from "@/sections/periods/queries";
 import { fetchAllRows, orThrow, type ServerSupabase } from "@/utils/supabase/query";
 
 /** The bonuses a close reports, each kept apart. Every bonus task shares one column; each line names its task. */
-export type BonusAmounts = { carding: number; dayRate: number; production: number; compliance: number; tasks: number };
+export type BonusAmounts = {
+  carding: number;
+  dayRate: number;
+  production: number;
+  compliance: number;
+  tasks: number;
+  afternoon: number;
+};
 
-export const REPORT_BONUSES = ["carding", "dayRate", "production", "compliance", "tasks"] as const satisfies readonly (keyof BonusAmounts)[];
+export const REPORT_BONUSES = [
+  "carding",
+  "dayRate",
+  "production",
+  "compliance",
+  "tasks",
+  "afternoon",
+] as const satisfies readonly (keyof BonusAmounts)[];
 
 export type ReportLine = {
   date: IsoDate;
@@ -41,6 +55,14 @@ export type TaskLine = {
   carryOver: boolean;
 };
 
+/** One afternoon paid by this close. On a day whose amount was already frozen, the top-up. */
+export type AfternoonLine = {
+  date: IsoDate;
+  positionName: string;
+  amount: number;
+  carryOver: boolean;
+};
+
 export type ReportRow = {
   employeeId: string;
   name: string;
@@ -52,6 +74,7 @@ export type ReportRow = {
   lines: ReportLine[];
   periodBonusLines: PeriodBonusLine[];
   taskLines: TaskLine[];
+  afternoonLines: AfternoonLine[];
 };
 
 export type CloseReport = {
@@ -64,6 +87,7 @@ export type Person = { name: string; nationalId: string | null };
 export type DailyEntry = ReportLine & { employeeId: string; person: Person };
 export type PeriodBonusEntry = PeriodBonusLine & { employeeId: string; person: Person };
 export type TaskEntry = TaskLine & { employeeId: string; person: Person };
+export type AfternoonEntry = AfternoonLine & { employeeId: string; person: Person };
 
 /**
  * What a closed period paid, per person and per bonus. Amounts are the frozen values, never
@@ -76,19 +100,24 @@ export type TaskEntry = TaskLine & { employeeId: string; person: Person };
  * calendar as they stand.
  */
 export async function loadCloseReport(supabase: ServerSupabase, period: Period): Promise<CloseReport> {
-  const [daily, periodBonus, tasks] = await Promise.all([
+  const [daily, periodBonus, tasks, afternoons] = await Promise.all([
     loadDailyEntries(supabase, period),
     loadPeriodBonusEntries(supabase, period),
     loadTaskEntries(supabase, period),
+    loadAfternoonEntries(supabase, period),
   ]);
-  return aggregateReport(daily, periodBonus, tasks);
+  return aggregateReport(daily, periodBonus, tasks, afternoons);
 }
 
-/** Groups the entries per person, splitting each amount by bonus and carry-over. */
+/**
+ * Groups the entries per person, splitting each amount by bonus and carry-over. The afternoons
+ * default to none so the close preview keeps building until its plan carries them.
+ */
 export function aggregateReport(
   daily: readonly DailyEntry[],
   periodBonus: readonly PeriodBonusEntry[],
   tasks: readonly TaskEntry[],
+  afternoons: readonly AfternoonEntry[] = [],
 ): CloseReport {
   const byEmployee = new Map<string, ReportRow>();
   const rowFor = (employeeId: string, person: Person): ReportRow => {
@@ -103,6 +132,7 @@ export function aggregateReport(
       lines: [],
       periodBonusLines: [],
       taskLines: [],
+      afternoonLines: [],
     };
     byEmployee.set(employeeId, created);
     return created;
@@ -128,6 +158,11 @@ export function aggregateReport(
     add(row, "tasks", line.amount, line.carryOver);
     row.taskLines.push(line);
   }
+  for (const { employeeId, person, ...line } of afternoons) {
+    const row = rowFor(employeeId, person);
+    add(row, "afternoon", line.amount, line.carryOver);
+    row.afternoonLines.push(line);
+  }
 
   const rows = [...byEmployee.values()]
     .map((row) => ({
@@ -137,6 +172,7 @@ export function aggregateReport(
         (a, b) => Number(a.carryOver) - Number(b.carryOver) || b.bonus.localeCompare(a.bonus),
       ),
       taskLines: row.taskLines.sort((a, b) => a.date.localeCompare(b.date)),
+      afternoonLines: row.afternoonLines.sort((a, b) => a.date.localeCompare(b.date)),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   const amounts = zero();
@@ -148,7 +184,7 @@ export function aggregateReport(
 }
 
 function zero(): BonusAmounts {
-  return { carding: 0, dayRate: 0, production: 0, compliance: 0, tasks: 0 };
+  return { carding: 0, dayRate: 0, production: 0, compliance: 0, tasks: 0, afternoon: 0 };
 }
 
 export function personOf(employee: { first_name: string; last_name: string; national_id: string | null } | null): Person {
@@ -227,6 +263,24 @@ async function loadTaskEntries(supabase: ServerSupabase, period: Period): Promis
     person: personOf(row.employees),
     date: row.date,
     taskName: row.bonus_tasks?.name ?? "",
+    amount: row.amount,
+    carryOver: row.date < period.start_date,
+  }));
+}
+
+async function loadAfternoonEntries(supabase: ServerSupabase, period: Period): Promise<AfternoonEntry[]> {
+  const rows = orThrow(
+    await supabase
+      .from("afternoon_settlements")
+      .select("employee_id, date, amount, assignments(positions(name)), employees(first_name, last_name, national_id)")
+      .eq("period_id", period.id)
+      .is("deleted_at", null),
+  );
+  return rows.map((row) => ({
+    employeeId: row.employee_id,
+    person: personOf(row.employees),
+    date: row.date,
+    positionName: row.assignments?.positions?.name ?? "",
     amount: row.amount,
     carryOver: row.date < period.start_date,
   }));

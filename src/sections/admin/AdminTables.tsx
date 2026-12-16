@@ -173,6 +173,12 @@ export function RateVersions({ versions, positionName, taskName }: RateVersionsP
                   <td>{formatPesos(rate.amount)}</td>
                 </tr>
               ))}
+              {version.afternoon_rate !== null && (
+                <tr>
+                  <td>{copy.afternoonRate}</td>
+                  <td>{formatPesos(version.afternoon_rate)}</td>
+                </tr>
+              )}
               <tr>
                 <td>{copy.dailyCap}</td>
                 <td>{formatPesos(version.daily_cap)}</td>

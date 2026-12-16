@@ -19,6 +19,8 @@ import { SyncSection } from "@/sections/admin/SyncSection";
 import { EmployeeMapping } from "@/sections/admin/EmployeeMapping";
 import { loadEmployeeMatching } from "@/sections/admin/employeeMatching";
 import { loadBonusTasks, type BonusTask } from "@/sections/day/queries";
+import { AfternoonSection } from "@/sections/admin/AfternoonSection";
+import { loadAfternoonColor } from "@/sections/shift/queries";
 import { addDays, todayInChile } from "@/utils/chileDate";
 import { loadCurrentProfile } from "@/utils/supabase/currentProfile";
 import { createSupabaseServerClient } from "@/utils/supabase/server";
@@ -29,7 +31,9 @@ type AdminPageProps = {
   searchParams: Promise<{ seccion?: SearchParam; editar?: SearchParam; nuevo?: SearchParam; mapeo?: SearchParam }>;
 };
 
-const SECTIONS: Section[] = ["trabajadores", "puestos", "tareas", "tarifas", "sincronizacion"];
+const SECTIONS: Section[] = ["trabajadores", "puestos", "tareas", "tarifas", "turno", "sincronizacion"];
+/** Settings edited in place: no list, so no «Agregar» button. */
+const SETTINGS_SECTIONS: readonly Section[] = ["turno", "sincronizacion"];
 
 /** A reread of Workera runs as a Server Action of this page, and it is slow. */
 export const maxDuration = 300;
@@ -53,11 +57,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   }
 
   const attendanceStatus = section === "sincronizacion" ? await loadAttendanceStatus(supabase) : null;
-  const [employees, positions, versions, tasks] = await Promise.all([
+  const [employees, positions, versions, tasks, afternoonColor] = await Promise.all([
     loadAdminEmployees(supabase),
     loadAdminPositions(supabase),
     loadRateVersions(supabase),
     loadBonusTasks(supabase),
+    section === "turno" ? loadAfternoonColor(supabase) : null,
   ]);
   const positionName = (id: string) => positions.find((position) => position.id === id)?.name ?? "";
   const taskName = (id: string) => tasks.find((task) => task.id === id)?.name ?? "";
@@ -84,8 +89,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
       {section === "tareas" && <p className={styles.intro}>{adminCopy.tasks.intro}</p>}
       {section === "tarifas" && <p className={styles.intro}>{adminCopy.rates.intro}</p>}
+      {section === "turno" && <p className={styles.intro}>{adminCopy.afternoon.intro}</p>}
       {section === "sincronizacion" && <p className={styles.intro}>{adminCopy.sync.intro}</p>}
-      {section !== "sincronizacion" && (
+      {!SETTINGS_SECTIONS.includes(section) && (
         <div className={styles.toolbar}>
           <Link href={`${sectionPath}&nuevo=1`} scroll={false} className={styles.button}>
             {section === "trabajadores"
@@ -103,6 +109,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       {section === "puestos" && <PositionsTable positions={positions} editHref={editHref} />}
       {section === "tareas" && <BonusTasksTable tasks={tasks} currentAmount={currentTaskAmount} editHref={editHref} />}
       {section === "tarifas" && <RateVersions versions={versions} positionName={positionName} taskName={taskName} />}
+      {afternoonColor !== null && (
+        <AfternoonSection currentRate={current?.afternoon_rate ?? null} color={afternoonColor} />
+      )}
       {attendanceStatus && <SyncSection status={attendanceStatus} />}
       {section === "sincronizacion" && query.mapeo === "1" && (
         <Drawer title={adminCopy.sync.mapping.title} closeHref={sectionPath} closeLabel={adminCopy.cancel}>
@@ -141,6 +150,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                 rateBearing.map((p) => [p.id, String(current?.rates.find((r) => r.position_id === p.id)?.amount ?? "")]),
               ),
               taskRates: Object.fromEntries(tasks.map((task) => [task.id, String(currentTaskAmount(task.id) ?? "")])),
+              ...(current && current.afternoon_rate !== null && { afternoonRate: String(current.afternoon_rate) }),
             }}
           />
         </Drawer>

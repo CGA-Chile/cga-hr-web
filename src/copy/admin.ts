@@ -148,6 +148,7 @@ export const adminCopy = {
     firstRateHint: "Se guarda en todas las vigencias de tarifas. Después se cambia creando una vigencia nueva en Tarifas.",
     currentRate: (amount: string) => `Monto vigente: ${amount}.`,
     rateInRates: "El monto se cambia creando una vigencia nueva en Tarifas.",
+    nothingPriced: "No se guardó el monto: no hay vigencias de tarifas sin monto de tarde. Revisa Tarifas.",
     colorTitle: "Color en la planilla",
     colorHint: "Pinta la celda de quien trabaja en la tarde. Si la celda tiene una tarea con color, se ve el color de la tarea.",
     invalidColor: "Elige un color de la lista u otro color.",

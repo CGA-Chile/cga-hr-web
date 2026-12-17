@@ -153,8 +153,10 @@ export async function setAfternoonRate(input: AfternoonRateValues): Promise<Admi
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? adminCopy.unavailable };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("set_afternoon_rate", { p_amount: parsed.data.amount });
+  const { data: priced, error } = await supabase.rpc("set_afternoon_rate", { p_amount: parsed.data.amount });
   if (error) return { message: messageFor(error.code, adminCopy.unavailable) };
+  // Zero versions priced means nothing was saved: no version exists, or every one already had a rate.
+  if (priced === 0) return { message: adminCopy.afternoon.nothingPriced };
 
   revalidatePath(ADMIN_PATH);
   return null;

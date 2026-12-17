@@ -1,4 +1,7 @@
 import { dayCopy } from "@/copy/day";
+import type { Database } from "@/types/database";
+
+type Shift = Database["public"]["Enums"]["shift"];
 
 type Movement = {
   previous_position_id: string | null;
@@ -11,11 +14,15 @@ type Movement = {
   new_left_early: boolean | null;
   previous_bonus_task_id: string | null;
   new_bonus_task_id: string | null;
+  /** Null on rows from before the shift was recorded; left out where the history is not read with it. */
+  previous_shift?: Shift | null;
+  new_shift?: Shift | null;
 };
 
 /**
  * One history row in words: the position it moved from and to, or, when the position stayed and
- * only a mark or the task changed, that change. Rows from before a mark was recorded carry nulls for it.
+ * only a mark, the task or the shift changed, that change. Rows from before a mark was recorded carry
+ * nulls for it.
  */
 export function describeMovement(
   movement: Movement,
@@ -23,16 +30,28 @@ export function describeMovement(
   taskName: (id: string) => string,
 ): string {
   if (movement.previous_position_id === movement.new_position_id) {
-    const changes = [...markChanges(movement), ...taskChanges(movement, taskName)];
+    const changes = [...shiftChanges(movement), ...markChanges(movement), ...taskChanges(movement, taskName)];
     if (changes.length > 0) return changes.join(" · ");
   }
   const arrow = `${positionName(movement.previous_position_id)} → ${positionName(movement.new_position_id)}`;
   const suffixes = [
+    shiftSuffix(movement),
     movement.new_late && dayCopy.lateSuffix,
     movement.new_left_early && dayCopy.leftEarlySuffix,
     movement.new_bonus_task_id && dayCopy.bonusTaskSuffix(taskName(movement.new_bonus_task_id)),
   ];
   return [arrow, ...suffixes.filter((suffix) => typeof suffix === "string")].join(" ");
+}
+
+function shiftChanges({ previous_shift: before, new_shift: now }: Movement): string[] {
+  if (!before || !now || before === now) return [];
+  return [dayCopy.movedToShift[now]];
+}
+
+/** A morning is the default and goes unsaid, unless the cell was an afternoon before. */
+function shiftSuffix({ previous_shift: before, new_shift: now }: Movement): string | null {
+  if (now === "AFTERNOON") return dayCopy.shiftSuffix.AFTERNOON;
+  return now === "MORNING" && before === "AFTERNOON" ? dayCopy.shiftSuffix.MORNING : null;
 }
 
 function taskChanges(movement: Movement, taskName: (id: string) => string): string[] {

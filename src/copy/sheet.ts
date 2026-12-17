@@ -61,10 +61,12 @@ export const sheetCopy = {
     `Reparto igualitario: la línea se reparte en partes iguales entre ${count === 1 ? "1 persona" : `${count} personas`}.`,
   basisDayRate: "Bono día no hábil: todos los que trabajaron ganan lo mismo, sin importar el puesto.",
   basisTask: (task: string) => `${task}: ese día gana solo el bono de la tarea, en vez del bono de su puesto.`,
+  basisAfternoon: "Turno tarde: ese día gana solo el monto de tarde, igual en cualquier puesto.",
 
   breakdownCarding: "Cardas",
   breakdownDayRate: "Día no hábil",
   breakdownTasks: "Tareas",
+  breakdownAfternoon: "Tarde",
   breakdownOpenAll: "Abrir todos",
   breakdownCloseAll: "Cerrar todos",
   breakdownShow: (name: string) => `Ver el detalle del bono de ${name}`,
@@ -81,6 +83,8 @@ export const sheetCopy = {
   incompleteTitle: "Día incompleto",
   incompleteHint:
     "Sigue en su puesto, pero ese día no recibe bono ni cuenta para el reparto. El bono es solo para quien trabaja el día completo.",
+  incompleteAfternoonHint:
+    "En la tarde, el atraso y la salida temprana no quitan el monto de tarde. El atraso sí cuenta como incumplimiento.",
   lateGroup: "Llegó atrasado",
   withNotice: "Con aviso",
   withoutNotice: "Sin aviso",
@@ -93,6 +97,9 @@ export const sheetCopy = {
   historyLoading: "Cargando cambios…",
   historyFailed: "No se pudieron cargar los cambios. Revisa la señal y vuelve a abrir la celda.",
   clearPosition: "Vaciar",
+  afternoonTitle: "Turno tarde",
+  afternoonHint: "Para quien trabaja en la tarde. Ese día gana solo el monto de tarde, en cualquier puesto.",
+  inAfternoon: (position: string) => `${position} en la tarde`,
   previousDay: "← Día anterior",
   nextDay: "Día siguiente →",
   openDayView: "Abrir este día en la vista Día",
@@ -148,7 +155,7 @@ export const sheetCopy = {
   rangePreviewTitle: "Qué va a cambiar",
   rangeSpan: (count: number, which: RangeDays, from: string, to: string) =>
     `${count === 1 ? "1 día" : `${count} días ${RANGE_DAYS_TEXT[which]}`}, ${from === to ? `el ${from}` : `del ${from} al ${to}`}`,
-  rangeReplace: (count: number) => `Reemplaza ${days(count)} que ya tenían otro puesto.`,
+  rangeReplace: (count: number) => `Reemplaza ${days(count)} que ya tenían otro puesto u otro turno.`,
   rangeClear: (count: number) => `Deja ${count === 1 ? "vacío 1 día" : `vacíos ${count} días`} que tenían puesto.`,
   rangeFill: (count: number) => `Llena ${count === 1 ? "1 día vacío" : `${count} días vacíos`}.`,
   rangeNoteOnly: (count: number) => `Cambia la nota de ${days(count)} que ya tenían ese puesto.`,
@@ -189,6 +196,7 @@ export const sheetCopy = {
     carding: "Bono cardas",
     dayRate: "Bono día no hábil",
     tasks: "Tareas con bono",
+    afternoon: "Bono de tarde",
     production: "Bono de producción",
     compliance: "Bono de cumplimiento",
     estimated: "estimado",

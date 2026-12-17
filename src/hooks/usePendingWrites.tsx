@@ -67,6 +67,7 @@ export function PendingWritesProvider({ children }: { children: ReactNode }) {
         p_left_early: operation.leftEarly,
         p_bonus_task_id: operation.bonusTaskId ?? undefined,
         p_clear_bonus_task: operation.bonusTaskId === null ? true : undefined,
+        p_shift: operation.shift,
       });
       const refusal = error ? REFUSALS[error.code] : undefined;
       if (error && !refusal) break;

@@ -57,6 +57,8 @@ export const rateVersionSchema = z.object({
   strikeLimit: z.coerce.number<string>().int(adminCopy.rates.invalidCount).positive(adminCopy.rates.invalidCount),
   rates: z.record(z.string(), pesos),
   taskRates: z.record(z.string(), pesos),
+  /** Left out until the first afternoon rate is set: that one prices every version at once. */
+  afternoonRate: pesos.optional(),
 });
 export type RateVersionInput = z.input<typeof rateVersionSchema>;
 export type RateVersionValues = z.output<typeof rateVersionSchema>;
@@ -75,3 +77,14 @@ export type NewBonusTaskValues = z.output<typeof newBonusTaskSchema>;
 export const bonusTaskSchema = z.object({ name: required, active: z.boolean(), color: taskColor });
 export type BonusTaskInput = z.input<typeof bonusTaskSchema>;
 export type BonusTaskValues = z.output<typeof bonusTaskSchema>;
+
+/** The first afternoon rate, stored in every rate version that has none (docs/DOMAIN.md §5e). */
+export const afternoonRateSchema = z.object({ amount: pesos });
+export type AfternoonRateInput = z.input<typeof afternoonRateSchema>;
+export type AfternoonRateValues = z.output<typeof afternoonRateSchema>;
+
+/** The afternoon always has a colour: the sheet has no other way to tell it apart. */
+export const afternoonColorSchema = z.object({
+  color: z.string().toLowerCase().regex(HEX_COLOR, adminCopy.afternoon.invalidColor),
+});
+export type AfternoonColorValues = z.output<typeof afternoonColorSchema>;

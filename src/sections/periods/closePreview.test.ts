@@ -42,8 +42,8 @@ describe("the close preview", () => {
     );
 
     expect(report.rows.map((row) => [row.name, row.nationalId, row.amounts, row.total])).toEqual([
-      ["Ana Fuentes", "1-9", { carding: 4_000, dayRate: 25_000, production: 20_000, compliance: 10_500, tasks: 0 }, 59_500],
-      ["Bruno Díaz", null, { carding: 3_000, dayRate: 0, production: 0, compliance: 0, tasks: 0 }, 3_000],
+      ["Ana Fuentes", "1-9", { carding: 4_000, dayRate: 25_000, production: 20_000, compliance: 10_500, tasks: 0, afternoon: 0 }, 59_500],
+      ["Bruno Díaz", null, { carding: 3_000, dayRate: 0, production: 0, compliance: 0, tasks: 0, afternoon: 0 }, 3_000],
     ]);
     expect(report.total).toBe(62_500);
   });

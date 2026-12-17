@@ -99,4 +99,41 @@ describe("a history row in words", () => {
 
     expect(describeMovement(moved, name, task)).toBe("Rieter → ACM (Descarga de camión)");
   });
+
+  it("names a move to the afternoon, and back to the morning, when the position stayed", () => {
+    const toAfternoon = {
+      previous_position_id: "rie",
+      new_position_id: "rie",
+      ...ON_TIME,
+      previous_shift: "MORNING" as const,
+      new_shift: "AFTERNOON" as const,
+    };
+    const toMorning = { ...toAfternoon, previous_shift: "AFTERNOON" as const, new_shift: "MORNING" as const };
+
+    expect(describeMovement(toAfternoon, name, task)).toBe("Pasó al turno tarde");
+    expect(describeMovement(toMorning, name, task)).toBe("Pasó al turno mañana");
+  });
+
+  it("adds the shift to a move between positions when the shift is or was the afternoon", () => {
+    const moved = { previous_position_id: "rie", new_position_id: "acm", ...ON_TIME };
+
+    expect(describeMovement({ ...moved, previous_shift: "MORNING", new_shift: "AFTERNOON" }, name, task)).toBe(
+      "Rieter → ACM (tarde)",
+    );
+    expect(describeMovement({ ...moved, previous_shift: "AFTERNOON", new_shift: "AFTERNOON" }, name, task)).toBe(
+      "Rieter → ACM (tarde)",
+    );
+    expect(describeMovement({ ...moved, previous_shift: "AFTERNOON", new_shift: "MORNING" }, name, task)).toBe(
+      "Rieter → ACM (mañana)",
+    );
+    expect(describeMovement({ ...moved, previous_shift: "MORNING", new_shift: "MORNING" }, name, task)).toBe(
+      "Rieter → ACM",
+    );
+  });
+
+  it("says nothing of the shift on a row from before the shift was recorded", () => {
+    const movement = { previous_position_id: "rie", new_position_id: "acm", ...ON_TIME, previous_shift: null, new_shift: null };
+
+    expect(describeMovement(movement, name, task)).toBe("Rieter → ACM");
+  });
 });

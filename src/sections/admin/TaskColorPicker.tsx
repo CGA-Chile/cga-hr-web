@@ -27,10 +27,13 @@ type TaskColorPickerProps = {
   value: string | null;
   onChange: (color: string) => void;
   error?: string;
+  /** False where a colour is required, as for the afternoon shift: «Sin color» is not offered. */
+  allowNone?: boolean;
+  hint?: string;
 };
 
 /** No colour, one of the curated swatches, or any colour from the browser's own picker. */
-export function TaskColorPicker({ value, onChange, error }: TaskColorPickerProps) {
+export function TaskColorPicker({ value, onChange, error, allowNone = true, hint = copy.colorHint }: TaskColorPickerProps) {
   const name = useId();
   const chosen = value?.toLowerCase() ?? "";
   const custom = chosen !== "" && !SWATCHES.some((swatch) => swatch.color === chosen);
@@ -39,10 +42,12 @@ export function TaskColorPicker({ value, onChange, error }: TaskColorPickerProps
     <fieldset className={styles.field}>
       <legend className={styles.label}>{copy.color}</legend>
       <div className={styles.options}>
-        <label className={styles.option}>
-          <input type="radio" name={name} checked={chosen === ""} onChange={() => onChange("")} />
-          <span className={styles.chip}>{copy.noColor}</span>
-        </label>
+        {allowNone && (
+          <label className={styles.option}>
+            <input type="radio" name={name} checked={chosen === ""} onChange={() => onChange("")} />
+            <span className={styles.chip}>{copy.noColor}</span>
+          </label>
+        )}
         {SWATCHES.map((swatch) => (
           <label key={swatch.color} className={styles.option} title={swatch.name}>
             <input
@@ -65,7 +70,7 @@ export function TaskColorPicker({ value, onChange, error }: TaskColorPickerProps
           {error}
         </span>
       ) : (
-        <span className={styles.hint}>{copy.colorHint}</span>
+        <span className={styles.hint}>{hint}</span>
       )}
     </fieldset>
   );

@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/domain/bonus/types";
+import type { IsoDate, Shift } from "@/domain/bonus/types";
 import type { CellState } from "@/hooks/useAssignmentWriter";
 import type { Database } from "@/types/database";
 import { addDays, weekdayOf } from "@/utils/chileDate";
@@ -22,37 +22,56 @@ export function rangeDates({ from, to, days }: RangeRequest): IsoDate[] {
   return dates;
 }
 
-export type StoredDay = Awaited<ReturnType<typeof loadStoredDays>>[number];
+/** Without a shift where the stored days are read without one: such a date counts as a morning. */
+export type StoredDay = Awaited<ReturnType<typeof loadStoredDays>>[number] & { shift?: Shift };
 
 /**
  * What happens to one date. PAID is a paid date the range skips: one the user may not change, or
  * one it would empty, which would lose its settlement with no way to undo it.
  */
 export type DayChange = "REPLACE" | "FILL" | "CLEAR" | "NOTE" | "SAME" | "PAID";
-export type PlannedDay = { date: IsoDate; before: string | null; after: string | null; change: DayChange };
+export type PlannedDay = {
+  date: IsoDate;
+  before: string | null;
+  after: string | null;
+  /** Null on an empty date. */
+  beforeShift: Shift | null;
+  afterShift: Shift | null;
+  change: DayChange;
+};
 
 type PlanInput = {
   dates: readonly IsoDate[];
   stored: readonly StoredDay[];
   /** Null empties the dates. */
   positionId: string | null;
+  /** The shift every date gets; the caller passes MORNING for an absence, as the database stores it. */
+  shift: Shift;
   note: string | null;
   /** The admin may replace a paid date, as with a single cell. */
   mayChangePaid: boolean;
 };
 
 /** The preview of a range, date by date, following the rules apply_assignment_range writes by. */
-export function planRange({ dates, stored, positionId, note, mayChangePaid }: PlanInput): PlannedDay[] {
+export function planRange({ dates, stored, positionId, shift, note, mayChangePaid }: PlanInput): PlannedDay[] {
   const byDate = new Map(stored.map((day) => [day.date, day]));
   return dates.map((date) => {
     const day = byDate.get(date);
     const before = day?.position_id ?? null;
-    const planned = (change: DayChange, after: string | null = positionId) => ({ date, before, after, change });
+    const beforeShift = day ? (day.shift ?? "MORNING") : null;
+    const planned = (change: DayChange, after = positionId, afterShift = after === null ? null : shift) => ({
+      date,
+      before,
+      after,
+      beforeShift,
+      afterShift,
+      change,
+    });
 
     if (day && day.settled_in_period_id !== null && (!mayChangePaid || positionId === null)) {
-      return planned("PAID", before);
+      return planned("PAID", before, beforeShift);
     }
-    if (before === positionId) {
+    if (before === positionId && (positionId === null || beforeShift === shift)) {
       return planned(positionId !== null && note !== null && note !== day?.note ? "NOTE" : "SAME");
     }
     if (positionId === null) return planned("CLEAR");
@@ -104,6 +123,7 @@ export function undoCells(previous: readonly PreviousDay[]): UndoCell[] {
       ...(day.previous_late_notified !== null && { lateNotified: day.previous_late_notified }),
       leftEarly: day.previous_left_early ?? false,
       bonusTaskId: day.previous_bonus_task_id,
+      ...(day.previous_shift !== null && { shift: day.previous_shift }),
     };
   });
 }

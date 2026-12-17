@@ -20,6 +20,8 @@ type SheetViewProps = {
   canChangeEnd: boolean;
   /** The active tasks with a colour of their own, each listed by name beside its colour. */
   taskColors: readonly { id: string; name: string; color: string }[];
+  /** The afternoon shift's colour, listed beside the tasks'. */
+  afternoonColor: string;
   grid: ReactNode;
 };
 
@@ -75,6 +77,10 @@ export function SheetView(props: SheetViewProps) {
             {task.name}
           </li>
         ))}
+        <li data-tone="TASK">
+          <span className={styles.swatch} style={{ background: props.afternoonColor }} />
+          {sheetCopy.afternoonTitle}
+        </li>
         <li data-tone="DUPLICATED">{sheetCopy.legendDuplicated}</li>
         <li data-tone="SATURDAY">{sheetCopy.legendSaturday}</li>
         <li data-tone="REST">{sheetCopy.legendRestDay}</li>

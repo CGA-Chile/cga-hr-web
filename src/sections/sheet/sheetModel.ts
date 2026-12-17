@@ -81,13 +81,6 @@ export type CellPaint = { background: string; text: string };
 export type CellColors = { task: (bonusTaskId: string) => string | null; afternoon: string };
 
 /**
- * Temporary bridge for the afternoon shift's parallel workstreams: the sheet grid still passes only
- * the task colours until the workstream that loads the afternoon colour lands. Delete it, and the
- * union in `cellPaint`, when the afternoon shift merges (docs/agents/afternoon-shift-plan.md).
- */
-type LegacyTaskColor = (bonusTaskId: string) => string | null;
-
-/**
  * The colour a cell takes over its position's tone, or null to keep the tone. First match wins:
  * the duplicate's own paint (null here), the bonus task's colour, the afternoon's colour. Neither a
  * task holder nor an afternoon is an occupant when looking for duplicates (docs/adr/0021,
@@ -95,10 +88,9 @@ type LegacyTaskColor = (bonusTaskId: string) => string | null;
  */
 export function cellPaint(
   cell: Pick<SheetCell, "assignment" | "duplicated">,
-  colors: CellColors | LegacyTaskColor,
+  { task, afternoon }: CellColors,
 ): CellPaint | null {
   if (!cell.assignment || cell.duplicated) return null;
-  const { task, afternoon } = typeof colors === "function" ? { task: colors, afternoon: null } : colors;
   const { bonus_task_id: bonusTaskId, shift } = cell.assignment;
   const background = (bonusTaskId ? task(bonusTaskId) : null) ?? (shift === "AFTERNOON" ? afternoon : null);
   return background ? { background, text: readableTextOn(background) } : null;

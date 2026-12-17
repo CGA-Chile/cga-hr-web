@@ -109,15 +109,12 @@ export async function loadCloseReport(supabase: ServerSupabase, period: Period):
   return aggregateReport(daily, periodBonus, tasks, afternoons);
 }
 
-/**
- * Groups the entries per person, splitting each amount by bonus and carry-over. The afternoons
- * default to none so the close preview keeps building until its plan carries them.
- */
+/** Groups the entries per person, splitting each amount by bonus and carry-over. */
 export function aggregateReport(
   daily: readonly DailyEntry[],
   periodBonus: readonly PeriodBonusEntry[],
   tasks: readonly TaskEntry[],
-  afternoons: readonly AfternoonEntry[] = [],
+  afternoons: readonly AfternoonEntry[],
 ): CloseReport {
   const byEmployee = new Map<string, ReportRow>();
   const rowFor = (employeeId: string, person: Person): ReportRow => {
@@ -209,7 +206,7 @@ async function loadDailyEntries(supabase: ServerSupabase, period: Period): Promi
       ? fetchAllRows((first, last) =>
           supabase
             .from("assignments")
-            .select("date, position_id, settled_in_period_id")
+            .select("date, position_id, settled_in_period_id, settled_amount")
             .in("date", dates)
             .not("settled_in_period_id", "is", null)
             .order("id")
@@ -223,11 +220,14 @@ async function loadDailyEntries(supabase: ServerSupabase, period: Period): Promi
   const closedAt = new Map(orThrow(periods).map((closed) => [closed.id, closed.closed_at ?? ""]));
   const thisClose = period.closed_at ?? "";
 
+  // A trigger the line settled at zero did not earn the line, so it did not set the scheme: a late
+  // day, a bonus task or an afternoon (docs/DOMAIN.md §5e, case 35).
   const equalShareDates = new Set(
     settledOnDates
       .filter(
         (row) =>
           positionsById.get(row.position_id)?.triggers_equal_share &&
+          (row.settled_amount ?? 0) > 0 &&
           (closedAt.get(row.settled_in_period_id ?? "") ?? "") <= thisClose,
       )
       .map((row) => row.date),

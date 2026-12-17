@@ -32,6 +32,7 @@ describe("the close preview", () => {
         ],
         periodBonusSettlements: [periodBonus({}), periodBonus({ bonus: "COMPLIANCE", amount: 10_500 })],
         taskSettlements: [],
+        afternoonSettlements: [],
         schemes: new Map([
           ["2026-10-05", "POSITION_RATE"],
           ["2026-10-10", "DAY_RATE"],
@@ -54,6 +55,7 @@ describe("the close preview", () => {
         toSettle: [entry({}), entry({ employeeId: "bruno", amount: 0 })],
         periodBonusSettlements: [periodBonus({ employeeId: "bruno", amount: 0 })],
         taskSettlements: [],
+        afternoonSettlements: [],
         schemes: new Map([["2026-10-05", "POSITION_RATE"]]),
       },
       OCTOBER,
@@ -69,6 +71,7 @@ describe("the close preview", () => {
         toSettle: [entry({}), entry({ date: "2026-09-20", amount: 3_000, kind: "CARRY_OVER" })],
         periodBonusSettlements: [periodBonus({ originPeriodId: SEPTEMBER, bonus: "COMPLIANCE", days: 1, amount: 2_000 })],
         taskSettlements: [],
+        afternoonSettlements: [],
         schemes: new Map([
           ["2026-10-05", "EQUAL_SHARE"],
           ["2026-09-20", "POSITION_RATE"],
@@ -94,6 +97,7 @@ describe("the close preview", () => {
           { assignmentId: "a", date: "2026-10-05", employeeId: "ana", bonusTaskId: "truck", amount: 3_000, kind: "PERIOD" },
           { assignmentId: "b", date: "2026-09-20", employeeId: "ana", bonusTaskId: "truck", amount: 1_000, kind: "CARRY_OVER" },
         ],
+        afternoonSettlements: [],
         schemes: new Map([["2026-10-05", "POSITION_RATE"]]),
       },
       OCTOBER,
@@ -106,5 +110,30 @@ describe("the close preview", () => {
       total: 4_000,
     });
     expect(report.rows[0].taskLines.map((line) => line.taskName)).toEqual(["Descarga de camión", "Descarga de camión"]);
+  });
+
+  it("puts each afternoon in the afternoon column, even for someone the line pays nothing", () => {
+    const report = closePreview(
+      {
+        toSettle: [entry({ employeeId: "bruno", amount: 0 })],
+        periodBonusSettlements: [],
+        taskSettlements: [],
+        afternoonSettlements: [
+          { assignmentId: "a", date: "2026-10-05", employeeId: "bruno", positionId: "acm", amount: 5_000, kind: "PERIOD" },
+          { assignmentId: "b", date: "2026-09-20", employeeId: "bruno", positionId: "acm", amount: 1_000, kind: "CARRY_OVER" },
+        ],
+        schemes: new Map([["2026-10-05", "POSITION_RATE"]]),
+      },
+      OCTOBER,
+      names,
+    );
+
+    expect(report.rows.map((row) => row.name)).toEqual(["Bruno Díaz"]);
+    expect(report.rows[0]).toMatchObject({
+      amounts: { carding: 0, afternoon: 6_000 },
+      carryOver: { afternoon: 1_000 },
+      total: 6_000,
+    });
+    expect(report.total).toBe(6_000);
   });
 });

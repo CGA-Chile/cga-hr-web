@@ -14,6 +14,7 @@ export type PersonBonuses = {
   carding: number;
   dayRate: number;
   tasks: number;
+  afternoon: number;
   period: (EmployeePeriodBonus & { workingDays: number }) | null;
 };
 
@@ -35,6 +36,7 @@ export function personBonuses(input: PersonBonusesInput): PersonBonuses {
   let carding = 0;
   let dayRate = 0;
   let tasks = 0;
+  let afternoon = 0;
   for (const day of input.dailyBonuses) {
     for (const entry of day.result?.perEmployee ?? []) {
       if (entry.employeeId !== input.employeeId) continue;
@@ -44,8 +46,11 @@ export function personBonuses(input: PersonBonusesInput): PersonBonuses {
     for (const task of day.result?.taskBonuses ?? []) {
       if (task.employeeId === input.employeeId) tasks += task.amount;
     }
+    for (const bonus of day.result?.afternoonBonuses ?? []) {
+      if (bonus.employeeId === input.employeeId) afternoon += bonus.amount;
+    }
   }
-  if (!input.amounts) return { carding, dayRate, tasks, period: null };
+  if (!input.amounts) return { carding, dayRate, tasks, afternoon, period: null };
 
   const result = calculatePeriodBonuses({
     startDate: input.startDate,
@@ -62,5 +67,5 @@ export function personBonuses(input: PersonBonusesInput): PersonBonuses {
     production: 0,
     compliance: 0,
   };
-  return { carding, dayRate, tasks, period: { ...own, workingDays: result.workingDays } };
+  return { carding, dayRate, tasks, afternoon, period: { ...own, workingDays: result.workingDays } };
 }

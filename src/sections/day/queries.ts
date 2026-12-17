@@ -6,12 +6,12 @@ import { fetchAllRows, orThrow, type BrowserSupabase, type ServerSupabase } from
 type Tables = Database["public"]["Tables"];
 export type Employee = Pick<Tables["employees"]["Row"], "id" | "first_name" | "last_name" | "national_id" | "active">;
 export type Position = Pick<Tables["positions"]["Row"], "id" | "code" | "name" | "abbreviation" | "bonus_eligible" | "triggers_equal_share" | "type" | "display_order" | "active">;
-export type Assignment = Pick<Tables["assignments"]["Row"], "id" | "date" | "employee_id" | "position_id" | "note" | "settled_in_period_id" | "late" | "late_notified" | "left_early" | "bonus_task_id">;
+export type Assignment = Pick<Tables["assignments"]["Row"], "id" | "date" | "employee_id" | "position_id" | "note" | "settled_in_period_id" | "late" | "late_notified" | "left_early" | "bonus_task_id" | "shift">;
 
 export type BonusTask = Pick<Tables["bonus_tasks"]["Row"], "id" | "name" | "active" | "color">;
 
 const EMPLOYEE_COLUMNS = "id, first_name, last_name, national_id, active";
-const ASSIGNMENT_COLUMNS = "id, date, employee_id, position_id, note, settled_in_period_id, late, late_notified, left_early, bonus_task_id";
+const ASSIGNMENT_COLUMNS = "id, date, employee_id, position_id, note, settled_in_period_id, late, late_notified, left_early, bonus_task_id, shift";
 
 export type DayRow = { employee: Employee; assignment: Assignment | null };
 
@@ -124,6 +124,8 @@ export type CellMovement = Pick<
   | "new_left_early"
   | "previous_bonus_task_id"
   | "new_bonus_task_id"
+  | "previous_shift"
+  | "new_shift"
   | "changed_at"
 > & { changedBy: string | null };
 
@@ -149,7 +151,7 @@ export async function loadCellHistory(
     supabase
       .from("assignment_history")
       .select(
-        "id, previous_position_id, new_position_id, previous_late, new_late, previous_late_notified, new_late_notified, previous_left_early, new_left_early, previous_bonus_task_id, new_bonus_task_id, changed_at, changed_by",
+        "id, previous_position_id, new_position_id, previous_late, new_late, previous_late_notified, new_late_notified, previous_left_early, new_left_early, previous_bonus_task_id, new_bonus_task_id, previous_shift, new_shift, changed_at, changed_by",
       )
       .eq("date", date)
       .eq("employee_id", employeeId)
@@ -171,11 +173,11 @@ export async function loadStoredDays(
   employeeId: string,
   from: IsoDate,
   to: IsoDate,
-): Promise<Pick<Assignment, "date" | "position_id" | "note" | "settled_in_period_id">[]> {
+): Promise<Pick<Assignment, "date" | "position_id" | "note" | "settled_in_period_id" | "shift">[]> {
   return orThrow(
     await supabase
       .from("assignments")
-      .select("date, position_id, note, settled_in_period_id")
+      .select("date, position_id, note, settled_in_period_id, shift")
       .eq("employee_id", employeeId)
       .gte("date", from)
       .lte("date", to)

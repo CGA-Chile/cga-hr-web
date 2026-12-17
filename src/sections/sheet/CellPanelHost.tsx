@@ -27,6 +27,8 @@ type CellPanelHostProps = {
   bonusTasks: readonly BonusTask[];
   /** The admin may change a paid date, as with a single cell; the range panel previews it so. */
   mayChangePaid: boolean;
+  /** The afternoon shift's colour on the sheet, `#rrggbb`. */
+  afternoonColor: string;
   children: ReactNode;
 };
 
@@ -109,6 +111,7 @@ export function CellPanelHost(props: CellPanelHostProps) {
             nextHref={stepHref(1)}
             freshness={cells}
             rangeHref={sheetHrefFor(query, { range: true })}
+            afternoonColor={props.afternoonColor}
             onClose={close}
           />
         </>
@@ -123,6 +126,7 @@ export function CellPanelHost(props: CellPanelHostProps) {
           mayChangePaid={props.mayChangePaid}
           end={range.end}
           freshness={cells}
+          afternoonColor={props.afternoonColor}
           onClose={close}
           onApplied={applied}
         />

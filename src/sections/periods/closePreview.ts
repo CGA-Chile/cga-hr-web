@@ -1,6 +1,6 @@
 import type { BonusScheme, IsoDate } from "@/domain/bonus/types";
 import type { PeriodBonusSettlement } from "@/domain/periodBonus/types";
-import type { SettlementEntry, TaskSettlementEntry } from "@/domain/settlement/types";
+import type { AfternoonSettlementEntry, SettlementEntry, TaskSettlementEntry } from "@/domain/settlement/types";
 import { aggregateReport, personOf, type CloseReport, type Person } from "@/sections/report/closeReport";
 import { loadBonusTasks } from "@/sections/day/queries";
 import { orThrow, type ServerSupabase } from "@/utils/supabase/query";
@@ -11,6 +11,8 @@ export type ClosePreviewInput = {
   toSettle: readonly SettlementEntry[];
   periodBonusSettlements: readonly PeriodBonusSettlement[];
   taskSettlements: readonly TaskSettlementEntry[];
+  /** With the position each afternoon was worked on, which the plan does not carry. */
+  afternoonSettlements: readonly (AfternoonSettlementEntry & { positionId: string })[];
   /** The scheme each date to settle was calculated under. */
   schemes: ReadonlyMap<IsoDate, BonusScheme>;
 };
@@ -58,7 +60,15 @@ export function closePreview(input: ClosePreviewInput, periodId: string, names: 
     amount: settlement.amount,
     carryOver: settlement.kind === "CARRY_OVER",
   }));
-  const report = aggregateReport(daily, periodBonus, tasks);
+  const afternoons = input.afternoonSettlements.map((settlement) => ({
+    employeeId: settlement.employeeId,
+    person: names.person(settlement.employeeId),
+    date: settlement.date,
+    positionName: names.position(settlement.positionId),
+    amount: settlement.amount,
+    carryOver: settlement.kind === "CARRY_OVER",
+  }));
+  const report = aggregateReport(daily, periodBonus, tasks, afternoons);
   return { ...report, rows: report.rows.filter((row) => row.total > 0) };
 }
 
@@ -72,21 +82,32 @@ export async function loadClosePreview(
   const toSettle = loaded.plan.toSettle;
   const periodBonusSettlements = loaded.periodBonuses.settlements;
   const taskSettlements = loaded.taskSettlements.toSettle;
+  const owedAfternoons = loaded.afternoonSettlements.toSettle;
   const employeeIds = [
-    ...new Set([...toSettle, ...periodBonusSettlements, ...taskSettlements].map((row) => row.employeeId)),
+    ...new Set(
+      [...toSettle, ...periodBonusSettlements, ...taskSettlements, ...owedAfternoons].map((row) => row.employeeId),
+    ),
   ];
-  const [employees, periods, tasks] = await Promise.all([
+  const [employees, periods, tasks, afternoonPositions] = await Promise.all([
     employeeIds.length
       ? supabase.from("employees").select("id, first_name, last_name, national_id").in("id", employeeIds)
       : Promise.resolve({ data: [], error: null }),
     loadPeriods(supabase),
     loadBonusTasks(supabase),
+    owedAfternoons.length
+      ? supabase.from("assignments").select("id, position_id").in("id", owedAfternoons.map((entry) => entry.assignmentId))
+      : Promise.resolve({ data: [], error: null }),
   ]);
   const people = new Map(orThrow(employees).map((employee) => [employee.id, personOf(employee)]));
   const periodNames = new Map(periods.map((each) => [each.id, each.name]));
   const taskNames = new Map(tasks.map((task) => [task.id, task.name]));
+  const positionOf = new Map(orThrow(afternoonPositions).map((row) => [row.id, row.position_id]));
+  const afternoonSettlements = owedAfternoons.map((entry) => ({
+    ...entry,
+    positionId: positionOf.get(entry.assignmentId) ?? "",
+  }));
 
-  return closePreview({ toSettle, periodBonusSettlements, taskSettlements, schemes: loaded.schemes }, period.id, {
+  return closePreview({ toSettle, periodBonusSettlements, taskSettlements, afternoonSettlements, schemes: loaded.schemes }, period.id, {
     person: (employeeId) => people.get(employeeId) ?? personOf(null),
     position: positionName,
     task: (bonusTaskId) => taskNames.get(bonusTaskId) ?? "",

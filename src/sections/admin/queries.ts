@@ -20,7 +20,7 @@ export type AdminPosition = Pick<
 >;
 export type RateVersion = Pick<
   Tables["bonus_settings"]["Row"],
-    | "id"
+  | "id"
   | "effective_from"
   | "effective_to"
   | "daily_cap"
@@ -32,6 +32,7 @@ export type RateVersion = Pick<
   | "compliance_amount"
   | "strike_deduction"
   | "strike_limit"
+  | "afternoon_rate"
 > & {
   rates: { position_id: string; amount: number }[];
   taskRates: { bonus_task_id: string; amount: number }[];
@@ -65,7 +66,7 @@ export async function loadRateVersions(supabase: ServerSupabase): Promise<RateVe
     await supabase
       .from("bonus_settings")
       .select(
-        "id, effective_from, effective_to, daily_cap, max_amount_per_person, saturday_day_rate, sunday_day_rate, holiday_day_rate, production_amount, compliance_amount, strike_deduction, strike_limit, bonus_position_rates(position_id, amount, deleted_at), bonus_task_rates(bonus_task_id, amount, deleted_at)",
+        "id, effective_from, effective_to, daily_cap, max_amount_per_person, saturday_day_rate, sunday_day_rate, holiday_day_rate, production_amount, compliance_amount, strike_deduction, strike_limit, afternoon_rate, bonus_position_rates(position_id, amount, deleted_at), bonus_task_rates(bonus_task_id, amount, deleted_at)",
       )
       .is("deleted_at", null)
       .order("effective_from", { ascending: false }),

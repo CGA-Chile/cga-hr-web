@@ -90,6 +90,9 @@ The database and the code use these terms. The UI uses the Spanish column.
 | `Employee` | Trabajador | Someone on the payroll. |
 | `Position` | Puesto | Where an employee works that day: a machine, bodega, aseo, or an absence marker. |
 | `Assignment` | Asignación | One employee, one date, one position. The atomic record. |
+| `shift` | turno | `MORNING` or `AFTERNOON`, carried by each assignment. Still one assignment per person and date. |
+| `afternoon shift` | turno tarde | An assignment with `shift = AFTERNOON`. Off the carding line; earns only the afternoon rate. |
+| `afternoon rate` | monto de tarde | Fixed amount per person and afternoon, versioned in `bonus_settings`. The person's only bonus that day. |
 | `carding line` | línea de cardas | Rieter + ACM. The only line that generates this bonus. |
 | `inline packing` | packing en línea | Packing done on the ACM itself. Switches the bonus scheme. |
 | `bonus scheme` | esquema de bono | `POSITION_RATE` or `EQUAL_SHARE`. Derived, never set by hand. |

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { dayCopy } from "@/copy/day";
+import type { Shift } from "@/domain/bonus/types";
 import { isFailure, useAssignmentWriter } from "@/hooks/useAssignmentWriter";
 import type { PositionGroup } from "./positionGroups";
 import styles from "./EditableCell.module.css";
@@ -12,6 +13,7 @@ type EditableCellProps = {
   employeeName: string;
   positionId: string | null;
   note: string | null;
+  shift: Shift;
   groups: readonly PositionGroup[];
 };
 
@@ -19,8 +21,10 @@ type EditableCellProps = {
  * A pick from the catalogue, never free text. Choosing saves; nothing asks for confirmation.
  * Shows what was just picked, else what is still queued on this device, else what is stored;
  * after a refusal it goes back to what is stored, so it never shows something that was not saved.
+ * Like the sheet's position buttons, a pick here is a morning; an afternoon cell says so, so that
+ * moving it back to the morning is never silent (docs/DOMAIN.md §5e).
  */
-export function EditableCell({ date, employeeId, employeeName, positionId, note, groups }: EditableCellProps) {
+export function EditableCell({ date, employeeId, employeeName, positionId, note, shift, groups }: EditableCellProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
   const stored = positionId ?? "";
@@ -33,7 +37,7 @@ export function EditableCell({ date, employeeId, employeeName, positionId, note,
         value={shown}
         onChange={(event) => {
           setPicked(event.target.value);
-          void write({ positionId: event.target.value || null, note });
+          void write({ positionId: event.target.value || null, note, shift: "MORNING" });
         }}
         className={styles.select}
       >
@@ -48,6 +52,7 @@ export function EditableCell({ date, employeeId, employeeName, positionId, note,
           </optgroup>
         ))}
       </select>
+      {shift === "AFTERNOON" && picked === null && <span className={styles.status}>{dayCopy.afternoonHint}</span>}
       {status !== "IDLE" && (
         <span role="status" className={styles.status} data-status={status}>
           {dayCopy.writeStatus[status]}

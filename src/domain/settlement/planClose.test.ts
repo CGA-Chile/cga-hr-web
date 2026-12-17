@@ -22,6 +22,7 @@ const SETTINGS: BonusSettings = {
   maxAmountPerPerson: 2_500,
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
   positionRates: new Map([
     [RIETER.id, 4_000],
     [ACM.id, 4_000],
@@ -42,6 +43,7 @@ function day(date: string, seats: Seat[], settings: BonusSettings = SETTINGS, da
     late: false,
     leftEarly: false,
     bonusTaskId: null,
+    shift: "MORNING" as const,
     settledAmount: seat.settledAmount ?? null,
   }));
   return {

@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { Drawer } from "@/components/Drawer";
-import type { IsoDate } from "@/domain/bonus/types";
+import type { IsoDate, Shift } from "@/domain/bonus/types";
 import { dayCopy } from "@/copy/day";
 import { sheetCopy } from "@/copy/sheet";
 import { useBrowserRead } from "@/hooks/useBrowserRead";
 import { addDays, daysInRange, formatDayMonth, isIsoDate, todayInChile, weekdayOf } from "@/utils/chileDate";
+import { readableTextOn } from "@/utils/color";
 import { createSupabaseBrowserClient } from "@/utils/supabase/client";
 import type { PositionGroup } from "../day/positionGroups";
 import { fullName, loadStoredDays, type Employee, type Position } from "../day/queries";
 import type { RangeOpening } from "./cellSelection";
-import { PositionOptions } from "./PositionPicker";
+import { AfternoonOptions, PositionOptions } from "./PositionPicker";
 import {
   planRange,
   rangeDates,
@@ -42,6 +43,8 @@ type RangePanelProps = {
   end: IsoDate;
   /** Changes with every server render, so the preview is read again after an edit lands. */
   freshness: unknown;
+  /** The afternoon shift's colour on the sheet, for the tiles that end up in the afternoon. */
+  afternoonColor: string;
   onClose: () => void;
   onApplied: (done: RangeDone) => void;
 };
@@ -60,6 +63,7 @@ export function RangePanel(props: RangePanelProps) {
     employees.some((employee) => employee.id === opening.employeeId) ? (opening.employeeId ?? "") : "",
   );
   const [positionId, setPositionId] = useState<string | null | undefined>(undefined);
+  const [shift, setShift] = useState<Shift>("MORNING");
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(start);
   const [days, setDays] = useState<RangeDays>("ALL");
@@ -86,11 +90,17 @@ export function RangePanel(props: RangePanelProps) {
   const noteToWrite = note.trim() || null;
   const plan =
     employeeId && positionId !== undefined && stored.status === "LOADED"
-      ? planRange({ dates, stored: stored.data, positionId, note: noteToWrite, mayChangePaid })
+      ? planRange({ dates, stored: stored.data, positionId, shift, note: noteToWrite, mayChangePaid })
       : null;
   const summary = plan && summarizePlan(plan, props.end);
   const employee = employees.find((candidate) => candidate.id === employeeId);
   const position = positionId ? positionsById.get(positionId) : undefined;
+  const positionLabel = position && (shift === "AFTERNOON" ? sheetCopy.inAfternoon(position.name) : position.name);
+  const choose = (id: string | null, chosenShift: Shift) =>
+    change(() => {
+      setPositionId(id);
+      setShift(chosenShift);
+    });
 
   const change = (update: () => void) => {
     update();
@@ -106,6 +116,7 @@ export function RangePanel(props: RangePanelProps) {
       p_dates: dates,
       p_position_id: positionId ?? undefined,
       p_note: noteToWrite ?? undefined,
+      p_shift: shift,
     });
     if (error) return setStatus(error.code === "42501" ? "NO_PERMISSION" : "FAILED");
 
@@ -114,8 +125,8 @@ export function RangePanel(props: RangePanelProps) {
     props.onApplied({
       employeeId: employee.id,
       previous: data,
-      message: position
-        ? sheetCopy.rangeDone(name, position.name, first, last, data.length)
+      message: positionLabel
+        ? sheetCopy.rangeDone(name, positionLabel, first, last, data.length)
         : sheetCopy.rangeDoneCleared(name, first, last, data.length),
     });
   }
@@ -149,8 +160,15 @@ export function RangePanel(props: RangePanelProps) {
           <div className={styles.picker}>
             <PositionOptions
               groups={positionGroups}
-              selected={positionId}
-              onChoose={(id) => change(() => setPositionId(id))}
+              selected={shift === "MORNING" ? positionId : undefined}
+              onChoose={(id) => choose(id, "MORNING")}
+            />
+            <AfternoonOptions
+              groups={positionGroups}
+              selected={shift === "AFTERNOON" ? (positionId ?? undefined) : undefined}
+              onChoose={(id) => choose(id, "AFTERNOON")}
+              initiallyOpen={false}
+              color={props.afternoonColor}
             />
           </div>
         </div>
@@ -215,12 +233,13 @@ export function RangePanel(props: RangePanelProps) {
                 : null
             }
             positionsById={positionsById}
+            afternoonColor={props.afternoonColor}
           />
         )}
 
         <div className={styles.copy}>
           <button type="button" onClick={apply} disabled={status === "SAVING"} className={styles.primary}>
-            {status === "SAVING" ? sheetCopy.rangeSaving : applyLabel(summary, positionId, position)}
+            {status === "SAVING" ? sheetCopy.rangeSaving : applyLabel(summary, positionId, positionLabel)}
           </button>
           <button type="button" onClick={props.onClose} className={styles.cancel}>
             {sheetCopy.rangeCancel}
@@ -240,10 +259,10 @@ export function RangePanel(props: RangePanelProps) {
   );
 }
 
-function applyLabel(summary: PlanSummary | null, positionId: string | null | undefined, position: Position | undefined) {
+function applyLabel(summary: PlanSummary | null, positionId: string | null | undefined, positionLabel: string | undefined) {
   if (!summary || positionId === undefined) return sheetCopy.rangeChoose;
   if (summary.changing === 0) return sheetCopy.rangeNothingToChange;
-  return position ? sheetCopy.rangeApply(position.name, summary.changing) : sheetCopy.rangeApplyClear(summary.changing);
+  return positionLabel ? sheetCopy.rangeApply(positionLabel, summary.changing) : sheetCopy.rangeApplyClear(summary.changing);
 }
 
 type PreviewProps = {
@@ -253,9 +272,10 @@ type PreviewProps = {
   failed: boolean;
   span: string | null;
   positionsById: ReadonlyMap<string, Position>;
+  afternoonColor: string;
 };
 
-function Preview({ plan, summary, loading, failed, span, positionsById }: PreviewProps) {
+function Preview({ plan, summary, loading, failed, span, positionsById, afternoonColor }: PreviewProps) {
   return (
     <section className={styles.preview} aria-live="polite">
       <div>
@@ -281,7 +301,13 @@ function Preview({ plan, summary, loading, failed, span, positionsById }: Previe
           </ul>
           <ol className={styles.tiles}>
             {plan.map((day) => (
-              <Tile key={day.date} day={day} positionsById={positionsById} afterEnd={summary.firstAfterEnd !== null && day.date >= summary.firstAfterEnd} />
+              <Tile
+                key={day.date}
+                day={day}
+                positionsById={positionsById}
+                afterEnd={summary.firstAfterEnd !== null && day.date >= summary.firstAfterEnd}
+                afternoonColor={afternoonColor}
+              />
             ))}
           </ol>
           <p className={styles.muted}>{sheetCopy.rangeTilesHint}</p>
@@ -291,15 +317,29 @@ function Preview({ plan, summary, loading, failed, span, positionsById }: Previe
   );
 }
 
-function Tile({ day, positionsById, afterEnd }: { day: PlannedDay; positionsById: ReadonlyMap<string, Position>; afterEnd: boolean }) {
+type TileProps = {
+  day: PlannedDay;
+  positionsById: ReadonlyMap<string, Position>;
+  afterEnd: boolean;
+  afternoonColor: string;
+};
+
+function Tile({ day, positionsById, afterEnd, afternoonColor }: TileProps) {
   const before = day.before ? positionsById.get(day.before) : undefined;
   const after = day.after ? positionsById.get(day.after) : undefined;
+  const afternoon = { background: afternoonColor, color: readableTextOn(afternoonColor) };
   return (
     <li className={styles.tile} data-change={day.change} data-after-end={afterEnd || undefined}>
       <span className={styles.tileWeekday}>{sheetCopy.weekdayInitials[weekdayOf(day.date)]}</span>
       <span className={styles.tileDay}>{Number(day.date.slice(8))}</span>
-      <span className={styles.tileBefore}>{before?.abbreviation ?? "—"}</span>
-      <span className={styles.tileAfter} data-tone={after ? toneOf(after) : undefined}>
+      <span className={styles.tileBefore} style={day.beforeShift === "AFTERNOON" ? afternoon : undefined}>
+        {before?.abbreviation ?? "—"}
+      </span>
+      <span
+        className={styles.tileAfter}
+        data-tone={after ? toneOf(after) : undefined}
+        style={day.afterShift === "AFTERNOON" ? afternoon : undefined}
+      >
         {after?.abbreviation ?? "—"}
       </span>
     </li>

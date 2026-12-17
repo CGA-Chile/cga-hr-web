@@ -47,6 +47,7 @@ export function DayGrid({ date, rows, positionGroups, modifiedEmployeeIds }: Day
                   employeeName={fullName(employee)}
                   positionId={assignment?.position_id ?? null}
                   note={assignment?.note ?? null}
+                  shift={assignment?.shift ?? "MORNING"}
                   groups={positionGroups}
                 />
                 {modified && <span className={styles.modified}>{dayCopy.modified}</span>}

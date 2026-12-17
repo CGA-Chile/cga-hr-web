@@ -1,5 +1,5 @@
 import { summaryCopy } from "@/copy/summary";
-import type { DailyBonusResult, DayRate, TaskBonus } from "@/domain/bonus/types";
+import type { AfternoonBonus, DailyBonusResult, DayRate, TaskBonus } from "@/domain/bonus/types";
 import { formatPesos } from "@/utils/money";
 import { describeAnomaly } from "./anomalyText";
 import type { DailyBonus } from "./dailyBonuses";
@@ -57,7 +57,9 @@ export function DailySummary({ dailyBonus, positions, employeeName, taskName }: 
                   <td className={styles.amount}>
                     {entry.bonusTaskId
                       ? summaryCopy.onTask(taskName(entry.bonusTaskId))
-                      : entry.late || entry.leftEarly
+                      : entry.shift === "AFTERNOON"
+                        ? summaryCopy.onAfternoon
+                        : entry.late || entry.leftEarly
                         ? summaryCopy.incomplete(entry.late, entry.leftEarly)
                         : formatPesos(entry.amount)}
                   </td>
@@ -76,6 +78,7 @@ export function DailySummary({ dailyBonus, positions, employeeName, taskName }: 
         </>
       )}
       {dailyBonus?.result && <TaskSummary taskBonuses={dailyBonus.result.taskBonuses} taskName={taskName} />}
+      {dailyBonus?.result && <AfternoonSummary afternoonBonuses={dailyBonus.result.afternoonBonuses} />}
     </section>
   );
 }
@@ -98,6 +101,25 @@ function TaskSummary({ taskBonuses, taskName }: { taskBonuses: readonly TaskBonu
             )}
           </li>
         ))}
+      </ul>
+    </>
+  );
+}
+
+/** Apart from the line too: the afternoon pays a fixed amount per person, outside the total and the cap. */
+function AfternoonSummary({ afternoonBonuses }: { afternoonBonuses: readonly AfternoonBonus[] }) {
+  if (afternoonBonuses.length === 0) return null;
+  return (
+    <>
+      <h3 className={styles.title}>{summaryCopy.afternoonTitle}</h3>
+      <p className={styles.reason}>{summaryCopy.afternoonHint}</p>
+      <ul className={styles.marks}>
+        <li>
+          {summaryCopy.afternoonLine(
+            afternoonBonuses.length,
+            formatPesos(afternoonBonuses.reduce((sum, bonus) => sum + bonus.amount, 0)),
+          )}
+        </li>
       </ul>
     </>
   );

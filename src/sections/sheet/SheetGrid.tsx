@@ -33,6 +33,8 @@ type SheetGridProps = {
   showAmounts: boolean;
   /** Employees with a reprimand in the period: their name carries a mark. Empty for the supervisor. */
   reprimanded: ReadonlySet<string>;
+  /** The afternoon shift's colour, `#rrggbb`: an afternoon's cell is painted with it. */
+  afternoonColor: string;
 };
 
 /**
@@ -43,7 +45,7 @@ type SheetGridProps = {
 export function SheetGrid(props: SheetGridProps) {
   const { sheet, positionsById, tasks, params, weekStart, today, holidays, fixedDayRates, showAmounts, reprimanded } = props;
   const taskName = (id: string) => tasks.get(id)?.name ?? "";
-  const taskColor = (id: string) => tasks.get(id)?.color ?? null;
+  const colors = { task: (id: string) => tasks.get(id)?.color ?? null, afternoon: props.afternoonColor };
   const weekEnd = addDays(weekStart, 6);
   const outOfWeek = (date: IsoDate) => date < weekStart || date > weekEnd || undefined;
   const selected = (date: IsoDate) => params.date === date || undefined;
@@ -136,8 +138,9 @@ export function SheetGrid(props: SheetGridProps) {
                     const position = cell.assignment ? positionsById.get(cell.assignment.position_id) : undefined;
                     const assignmentMarks = cell.assignment ? describeMarks(cell.assignment, taskName) : null;
                     const mismatch = cell.mismatch ? mismatchCopy[cell.mismatch] : null;
-                    const marks = [assignmentMarks, mismatch].filter((part) => part !== null).join(" · ") || null;
-                    const paint = cellPaint(cell, taskColor);
+                    const afternoon = cell.assignment?.shift === "AFTERNOON" ? sheetCopy.afternoonTitle : null;
+                    const marks = [afternoon, assignmentMarks, mismatch].filter((part) => part !== null).join(" · ") || null;
+                    const paint = cellPaint(cell, colors);
                     return (
                       <td
                         key={cell.date}
@@ -248,6 +251,7 @@ const BREAKDOWN_KINDS: readonly BreakdownKind[] = [
   { label: sheetCopy.breakdownCarding, counts: isCarding, total: (row) => row.carding },
   { label: sheetCopy.breakdownDayRate, counts: (basis) => basis.scheme === "DAY_RATE", total: (row) => row.dayRate },
   { label: sheetCopy.breakdownTasks, counts: (basis) => basis.scheme === "TASK", total: (row) => row.tasks },
+  { label: sheetCopy.breakdownAfternoon, counts: (basis) => basis.scheme === "AFTERNOON", total: (row) => row.afternoon },
 ];
 
 type BreakdownRowProps = {

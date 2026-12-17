@@ -9,14 +9,21 @@ import styles from "./SheetPanels.module.css";
 
 type Marks = { late: boolean; lateNotified: boolean | null; leftEarly: boolean };
 
-type IncompleteDayMarksProps = { date: string; employeeId: string; positionId: string; note: string | null } & Marks;
+type IncompleteDayMarksProps = {
+  date: string;
+  employeeId: string;
+  positionId: string;
+  note: string | null;
+  /** An afternoon keeps its amount whatever the marks say; the hint says so. */
+  afternoon: boolean;
+} & Marks;
 
 /**
  * Marks an incomplete day: a late arrival, with or without notice, and leaving early. Nothing
  * pressed means a full day; pressing the chosen option again clears it. The person keeps their
  * position; the bonus treats them as not there. Saves through the same queue as a position change.
  */
-export function IncompleteDayMarks({ date, employeeId, positionId, note, ...stored }: IncompleteDayMarksProps) {
+export function IncompleteDayMarks({ date, employeeId, positionId, note, afternoon, ...stored }: IncompleteDayMarksProps) {
   const [picked, setPicked] = useState<Marks | null>(null);
   const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
   const queued: Marks | null = pendingCell
@@ -41,7 +48,7 @@ export function IncompleteDayMarks({ date, employeeId, positionId, note, ...stor
   return (
     <section className={styles.marks}>
       <h3 className={styles.heading}>{sheetCopy.incompleteTitle}</h3>
-      <p className={styles.muted}>{sheetCopy.incompleteHint}</p>
+      <p className={styles.muted}>{afternoon ? sheetCopy.incompleteAfternoonHint : sheetCopy.incompleteHint}</p>
       <fieldset className={styles.group}>
         <legend className={styles.markLabel}>
           <LateIcon size={13} />

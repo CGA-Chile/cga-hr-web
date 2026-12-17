@@ -8,6 +8,7 @@ const WITH_DAY_RATES: BonusSettings = {
   maxAmountPerPerson: 4_000,
   positionRates: new Map(),
   taskRates: new Map(),
+  afternoonRate: null,
   dayRates: { saturday: 10_000, sunday: 11_000, holiday: 12_000 },
 };
 const BEFORE_DAY_RATES: BonusSettings = { ...WITH_DAY_RATES, dayRates: null };

@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { adminCopy } from "@/copy/admin";
 import {
+  afternoonColorSchema,
+  afternoonRateSchema,
   bonusTaskSchema,
   employeeSchema,
   newBonusTaskSchema,
   positionSchema,
   rateVersionSchema,
+  type AfternoonColorValues,
+  type AfternoonRateValues,
   type BonusTaskValues,
   type EmployeeInput,
   type NewBonusTaskValues,
@@ -102,6 +106,7 @@ export async function createRateVersion(input: RateVersionValues): Promise<Admin
     p_strike_deduction: parsed.data.strikeDeduction,
     p_strike_limit: parsed.data.strikeLimit,
     p_task_rates: Object.entries(parsed.data.taskRates).map(([bonus_task_id, amount]) => ({ bonus_task_id, amount })),
+    p_afternoon_rate: parsed.data.afternoonRate,
   });
   if (error?.code === "23514") return { message: adminCopy.rates.mustStartLater };
   if (error) return { message: messageFor(error.code, adminCopy.unavailable) };
@@ -139,5 +144,39 @@ export async function saveBonusTask(id: string, input: BonusTaskValues): Promise
   if (error) return { message: messageFor(error.code, adminCopy.tasks.duplicateName) };
 
   revalidatePath(ADMIN_PATH);
+  return null;
+}
+
+/** The first afternoon rate goes into every version that has none: set_afternoon_rate, docs/adr/0025. */
+export async function setAfternoonRate(input: AfternoonRateValues): Promise<AdminResult> {
+  const parsed = afternoonRateSchema.safeParse(input);
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? adminCopy.unavailable };
+
+  const supabase = await createSupabaseServerClient();
+  const { data: priced, error } = await supabase.rpc("set_afternoon_rate", { p_amount: parsed.data.amount });
+  if (error) return { message: messageFor(error.code, adminCopy.unavailable) };
+  // Zero versions priced means nothing was saved: no version exists, or every one already had a rate.
+  if (priced === 0) return { message: adminCopy.afternoon.nothingPriced };
+
+  revalidatePath(ADMIN_PATH);
+  return null;
+}
+
+/** shift_settings has one row; every member reads it to paint the sheet, only the admin writes it. */
+export async function saveAfternoonColor(input: AfternoonColorValues): Promise<AdminResult> {
+  const parsed = afternoonColorSchema.safeParse(input);
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? adminCopy.unavailable };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("shift_settings")
+    .update({ afternoon_color: parsed.data.color })
+    .is("deleted_at", null)
+    .select("id");
+  if (error) return { message: messageFor(error.code, adminCopy.unavailable) };
+  if (data.length === 0) return { message: adminCopy.onlyAdmin };
+
+  revalidatePath(ADMIN_PATH);
+  revalidatePath("/planilla");
   return null;
 }

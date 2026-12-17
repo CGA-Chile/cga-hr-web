@@ -12,6 +12,7 @@ const VERSION: BonusSettingsVersion = {
   dayRates: null,
   positionRates: new Map(),
   taskRates: new Map([["unloading", 3_000]]),
+  afternoonRate: null,
 };
 const LATER: BonusSettingsVersion = {
   ...VERSION,

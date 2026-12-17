@@ -6,6 +6,7 @@ export const adminCopy = {
     puestos: "Puestos",
     tareas: "Tareas con bono",
     tarifas: "Tarifas",
+    turno: "Turno tarde",
     sincronizacion: "Sincronización",
   },
   save: "Guardar",
@@ -127,6 +128,8 @@ export const adminCopy = {
     rateFor: (name: string) => `Tarifa ${name}`,
     tasksHint: "Monto por persona de cada tarea con bono.",
     taskRateFor: (name: string) => `Tarea ${name}`,
+    afternoonRate: "Monto de tarde por persona",
+    afternoonRateHint: "Quien trabaja en la tarde gana este monto ese día, en cualquier puesto.",
     noRateForTrigger: (names: string) => `${names} no lleva tarifa: su presencia cambia el día a reparto igualitario.`,
     invalidAmount: "Escribe un monto en pesos, sin puntos.",
     mustStartLater: "La nueva vigencia tiene que empezar después de la actual.",
@@ -134,6 +137,22 @@ export const adminCopy = {
     range: (from: string, to: string | null) => (to ? `Del ${from} al ${to}` : `Desde el ${from}`),
     positionColumn: "Puesto",
     amountColumn: "Tarifa",
+  },
+
+  afternoon: {
+    intro:
+      "Quien trabaja en el turno tarde gana un monto fijo ese día, igual para cualquier puesto, en vez del bono de cardas o del bono día no hábil.",
+    rateTitle: "Monto de tarde",
+    noRate: "Todavía no hay monto de tarde. Fíjalo antes de asignar a alguien en la tarde.",
+    firstRate: "Monto de tarde por persona",
+    firstRateHint: "Se guarda en todas las vigencias de tarifas. Después se cambia creando una vigencia nueva en Tarifas.",
+    currentRate: (amount: string) => `Monto vigente: ${amount}.`,
+    rateInRates: "El monto se cambia creando una vigencia nueva en Tarifas.",
+    nothingPriced: "No se guardó el monto: no hay vigencias de tarifas sin monto de tarde. Revisa Tarifas.",
+    colorTitle: "Color en la planilla",
+    colorHint: "Pinta la celda de quien trabaja en la tarde. Si la celda tiene una tarea con color, se ve el color de la tarea.",
+    invalidColor: "Elige un color de la lista u otro color.",
+    saved: "Guardado.",
   },
 
   sync: {

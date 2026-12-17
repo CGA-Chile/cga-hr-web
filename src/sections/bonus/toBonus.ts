@@ -1,4 +1,4 @@
-import type { BonusAssignment, BonusPosition } from "@/domain/bonus/types";
+import type { BonusAssignment, BonusPosition, Shift } from "@/domain/bonus/types";
 
 type PositionFlags = { id: string; bonus_eligible: boolean; triggers_equal_share: boolean; type: string };
 type AssignmentMarks = {
@@ -7,6 +7,7 @@ type AssignmentMarks = {
   late: boolean;
   left_early: boolean;
   bonus_task_id: string | null;
+  shift: Shift;
 };
 
 export function toBonusPosition(row: PositionFlags): BonusPosition {
@@ -18,7 +19,7 @@ export function toBonusPosition(row: PositionFlags): BonusPosition {
   };
 }
 
-/** An assignment row as the calculation sees it: who, where, whether the day was complete, and its task. */
+/** An assignment row as the calculation sees it: who, where, whether the day was complete, its task and its shift. */
 export function toBonusAssignment(row: AssignmentMarks): BonusAssignment {
   return {
     employeeId: row.employee_id,
@@ -26,5 +27,6 @@ export function toBonusAssignment(row: AssignmentMarks): BonusAssignment {
     late: row.late,
     leftEarly: row.left_early,
     bonusTaskId: row.bonus_task_id,
+    shift: row.shift,
   };
 }

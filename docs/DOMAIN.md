@@ -1048,7 +1048,12 @@ siguiente. Eso se modela con liquidación diferida:
 - Cerrar el período P escribe una fila en `afternoon_settlements` por cada tarde no pagada con fecha
   `<= P.end_date`, incluidas las de períodos anteriores, salvo las que tienen tarea con bono, que se
   pagan como tarea.
-- La base de datos rechaza el cierre si el plan no trae exactamente las tardes que se deben.
+- Las tardes que se deben salen de la vista `afternoon_owed_days`, con lo que la fecha ya había
+  pagado. La base de datos rechaza el cierre, con el código `CG001`, si el plan no trae exactamente
+  esas tardes.
+- Dentro del cierre van en este orden: la línea, las tareas, las tardes y los bonos del período.
+- Una tarde sobre un puesto que se paga sigue en la liquidación de la línea, en 0, como quien tiene
+  una tarea, y eso bloquea la fila para el admin igual que cualquier día liquidado.
 - Una tarde no paga en la línea de cardas ni en el monto del día. Lo que esas tablas ya habían
   congelado para esa fecha se descuenta del monto de tarde (sección 5e).
 
@@ -1119,7 +1124,8 @@ leen de la misma tabla y se expresan como una sola regla. Una fila de `assignmen
 - su fecha cae dentro de un período cerrado con términos, la fila es posterior a su cierre, y cambia la
   marca de atraso, en cualquier día: un atraso es un incumplimiento también en sábado;
 - su fecha cae dentro de un período cerrado, la fila es posterior a su cierre, y cambia el turno: la
-  tarde se paga distinto que la mañana (sección 5e).
+  tarde se paga distinto que la mañana (sección 5e). Una fila sin turno anterior cuenta como mañana:
+  agregar una mañana no es un ítem, pero agregar o borrar una tarde sí.
 
 Los cambios de feriado o de monto del día de una fecha cerrada también son ítems de revisión: la
 fila de `calendar_date_history` cuenta cuando es posterior al `closed_at` del período cerrado que
@@ -1177,7 +1183,8 @@ sea reconocible.
   agrupados, nunca escribiendo en la celda. Esos botones asignan en la mañana. Debajo va la sección
   "Turno tarde", plegada, con los mismos botones, que asignan en la tarde. Se abre sola si la celda
   ya es de tarde. Está plegada porque casi todas las asignaciones son de mañana, y ese camino no debe
-  tener más ruido.
+  tener más ruido. Solo ofrece puestos de trabajo: las ausencias y «Vaciar» quedan arriba, porque una
+  ausencia no tiene turno. El desglose bajo la fila de cada persona suma una línea "Tarde".
 - **Copiar columna.** El resumen del día ofrece copiar los puestos del último día
   anterior que tenga registros, cada uno con su turno. Solo llena celdas vacías: lo ya registrado no
   se toca.
@@ -1189,6 +1196,8 @@ sea reconocible.
     una nueva.
   - Un día reemplazado pierde las marcas de día incompleto, que eran del puesto anterior. Su nota se
     mantiene, salvo que se escriba una nueva.
+  - Cambiar solo el turno también reemplaza el día: pierde sus marcas y su tarea, y «Deshacer» las
+    devuelve. Si el puesto del rango es una ausencia, cuenta como mañana.
   - Un día ya pagado se salta para quien no puede cambiarlo, y el resto se asigna igual. El
     administrador lo reemplaza, como haría con una celda, pero un rango nunca lo vacía: se perdería
     el registro de lo pagado y «Deshacer» no podría devolverlo.
@@ -1238,7 +1247,8 @@ Muestra:
 
 - Qué esquema quedó activo y **por qué**: "Reparto igualitario — hay 2 personas en Packing ACM.
   Todos los puestos de la línea ganan $2.500."
-- Quiénes cobran y cuánto cada uno.
+- Quiénes cobran y cuánto cada uno. Quien trabajó en la tarde aparece en la línea como "Turno tarde,
+  $0", y las tardes van aparte, con cuántas son y su total.
 - El total del día.
 
 Y marca estas situaciones, de forma pasiva y sin impedir nada:
@@ -1273,15 +1283,17 @@ La compuerta de cierre (sección 7) es la red de seguridad de esta lista, no su 
   cumplimiento, tareas con bono, bono de tarde y total. Cada bono incluye su arrastre.
 - **Detalle**, para RRHH: por persona, los días del bono de cardas y del día no hábil (puesto,
   esquema, monto, arrastre), y por bono del período los días, el divisor, los incumplimientos, la
-  amonestación y la parte que es arrastre.
+  amonestación y la parte que es arrastre. Las tareas con bono y el turno tarde tienen cada uno su
+  tabla: fecha, puesto o tarea, monto y arrastre.
 - Exportación a XLSX y CSV con las columnas del Resumen y nada más: es lo que necesita contabilidad.
 
 ### 8.4 Administración
 
 Solo `admin`, que incluye a RRHH (`docs/adr/0019`): personas, catálogo de puestos (con las marcas de producción, cumplimiento e
 incumplimiento), tarifas y montos de los bonos del período (nueva vigencia), períodos e historial
-completo, el catálogo de tareas con bono, con su color en la planilla (sección 5c), y el monto y el
-color del turno tarde (sección 5e).
+completo, el catálogo de tareas con bono, con su color en la planilla (sección 5c), y la pestaña
+**Turno tarde** (sección 5e): fija el primer monto de tarde y el color. Después, el monto cambia en
+Tarifas, como cualquier tarifa, con una vigencia nueva.
 
 La sección **Sincronización** reúne lo de Workera: estado de la última lectura, relectura por rango de
 fechas, mapeo de trabajadores, tolerancia y fechas de inicio de cada etapa (sección 5d).

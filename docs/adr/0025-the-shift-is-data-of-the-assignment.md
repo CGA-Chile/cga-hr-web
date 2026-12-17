@@ -50,6 +50,10 @@ patch.
   same carry-over rule as `bonus_task_settlements`: the rate less what the date already paid, never
   below zero. A change of shift on a date of a closed period is a review item. The supervisor never
   sees the amount (`docs/adr/0013`).
+- The single-cell write takes `p_shift`, null keeping the stored shift, so a queued write from
+  before the shift existed changes nothing. A range takes the shift for every date, and a change of
+  shift alone replaces the date like a change of position: marks and task go, and undo brings them
+  back. `review_history` carries `previous_shift` and `new_shift`.
 - The admin picks the afternoon's colour in `shift_settings`, a single row with the same format as
   `bonus_tasks.color`. A cell's paint resolves in one order: duplicate, then task colour, then
   afternoon colour, then the position's tone.

@@ -14,9 +14,9 @@ type Movement = {
   new_left_early: boolean | null;
   previous_bonus_task_id: string | null;
   new_bonus_task_id: string | null;
-  /** Null on rows from before the shift was recorded; left out where the history is not read with it. */
-  previous_shift?: Shift | null;
-  new_shift?: Shift | null;
+  /** Null on rows from before the shift was recorded. */
+  previous_shift: Shift | null;
+  new_shift: Shift | null;
 };
 
 /**

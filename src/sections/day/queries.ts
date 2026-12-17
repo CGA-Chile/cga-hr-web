@@ -124,6 +124,8 @@ export type CellMovement = Pick<
   | "new_left_early"
   | "previous_bonus_task_id"
   | "new_bonus_task_id"
+  | "previous_shift"
+  | "new_shift"
   | "changed_at"
 > & { changedBy: string | null };
 
@@ -149,7 +151,7 @@ export async function loadCellHistory(
     supabase
       .from("assignment_history")
       .select(
-        "id, previous_position_id, new_position_id, previous_late, new_late, previous_late_notified, new_late_notified, previous_left_early, new_left_early, previous_bonus_task_id, new_bonus_task_id, changed_at, changed_by",
+        "id, previous_position_id, new_position_id, previous_late, new_late, previous_late_notified, new_late_notified, previous_left_early, new_left_early, previous_bonus_task_id, new_bonus_task_id, previous_shift, new_shift, changed_at, changed_by",
       )
       .eq("date", date)
       .eq("employee_id", employeeId)
@@ -171,11 +173,11 @@ export async function loadStoredDays(
   employeeId: string,
   from: IsoDate,
   to: IsoDate,
-): Promise<Pick<Assignment, "date" | "position_id" | "note" | "settled_in_period_id">[]> {
+): Promise<Pick<Assignment, "date" | "position_id" | "note" | "settled_in_period_id" | "shift">[]> {
   return orThrow(
     await supabase
       .from("assignments")
-      .select("date, position_id, note, settled_in_period_id")
+      .select("date, position_id, note, settled_in_period_id, shift")
       .eq("employee_id", employeeId)
       .gte("date", from)
       .lte("date", to)

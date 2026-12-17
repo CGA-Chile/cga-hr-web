@@ -13,6 +13,8 @@ const UNRECORDED = {
   new_left_early: null,
   previous_bonus_task_id: null,
   new_bonus_task_id: null,
+  previous_shift: null,
+  new_shift: null,
 };
 const ON_TIME = {
   previous_late: false,
@@ -23,6 +25,8 @@ const ON_TIME = {
   new_left_early: false,
   previous_bonus_task_id: null,
   new_bonus_task_id: null,
+  previous_shift: "MORNING" as const,
+  new_shift: "MORNING" as const,
 };
 
 describe("a history row in words", () => {

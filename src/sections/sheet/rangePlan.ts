@@ -22,8 +22,7 @@ export function rangeDates({ from, to, days }: RangeRequest): IsoDate[] {
   return dates;
 }
 
-/** Without a shift where the stored days are read without one: such a date counts as a morning. */
-export type StoredDay = Awaited<ReturnType<typeof loadStoredDays>>[number] & { shift?: Shift };
+export type StoredDay = Awaited<ReturnType<typeof loadStoredDays>>[number];
 
 /**
  * What happens to one date. PAID is a paid date the range skips: one the user may not change, or
@@ -58,7 +57,7 @@ export function planRange({ dates, stored, positionId, shift, note, mayChangePai
   return dates.map((date) => {
     const day = byDate.get(date);
     const before = day?.position_id ?? null;
-    const beforeShift = day ? (day.shift ?? "MORNING") : null;
+    const beforeShift = day ? day.shift : null;
     const planned = (change: DayChange, after = positionId, afterShift = after === null ? null : shift) => ({
       date,
       before,

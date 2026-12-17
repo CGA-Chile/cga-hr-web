@@ -26,9 +26,9 @@ describe("rangeDates", () => {
 describe("planRange", () => {
   const dates = ["2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17"];
   const stored: StoredDay[] = [
-    { date: "2026-10-14", position_id: "ACM", note: null, settled_in_period_id: null },
-    { date: "2026-10-15", position_id: "LIC", note: null, settled_in_period_id: null },
-    { date: "2026-10-16", position_id: "ACM", note: null, settled_in_period_id: "september" },
+    { date: "2026-10-14", position_id: "ACM", note: null, settled_in_period_id: null, shift: "MORNING" },
+    { date: "2026-10-15", position_id: "LIC", note: null, settled_in_period_id: null, shift: "MORNING" },
+    { date: "2026-10-16", position_id: "ACM", note: null, settled_in_period_id: "september", shift: "MORNING" },
   ];
 
   it("says what each date had and what it will have, as the database will write it", () => {

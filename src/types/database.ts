@@ -682,6 +682,7 @@ export type Database = {
       bonus_tasks: {
         Row: {
           active: boolean
+          color: string | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -690,6 +691,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          color?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -698,6 +700,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          color?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -1334,7 +1337,7 @@ export type Database = {
         Returns: string
       }
       create_bonus_task: {
-        Args: { p_amount: number; p_name: string }
+        Args: { p_amount: number; p_color?: string; p_name: string }
         Returns: string
       }
       record_attendance_read: {

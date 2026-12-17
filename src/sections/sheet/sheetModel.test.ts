@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BonusPosition, BonusSettingsVersion, DailyBonusResult } from "@/domain/bonus/types";
 import type { DailyBonus } from "../bonus/dailyBonuses";
 import type { Assignment, Employee } from "../day/queries";
-import { buildPanelCells, buildSheet, copyFromPreviousDate, findPanelCell, toneOf, type CellBonus } from "./sheetModel";
+import { buildPanelCells, buildSheet, cellPaint, copyFromPreviousDate, findPanelCell, toneOf, type CellBonus } from "./sheetModel";
 
 const SETTINGS: BonusSettingsVersion = {
   effectiveFrom: "2026-01-01",
@@ -218,6 +218,41 @@ it("colours a cell by what its position is, never by its code", () => {
   expect(toneOf({ type: "WORK", bonus_eligible: true, triggers_equal_share: true })).toBe("TRIGGER");
   expect(toneOf({ type: "WORK", bonus_eligible: false, triggers_equal_share: false })).toBe("OTHER");
   expect(toneOf({ type: "ABSENCE", bonus_eligible: false, triggers_equal_share: false })).toBe("ABSENCE");
+});
+
+describe("cellPaint", () => {
+  const colors = new Map([["afternoon", "#6d4fc2"], ["pale", "#d6c8f5"], ["plain", null]]);
+  const taskColor = (id: string) => colors.get(id) ?? null;
+  const onTask = (bonusTaskId: string | null) => ({ ...assignment("2026-09-01", "ana", "ACM"), bonus_task_id: bonusTaskId });
+
+  it("paints a task holder's cell in the task's colour, with text that reads on it", () => {
+    expect(cellPaint({ assignment: onTask("afternoon"), duplicated: false }, taskColor)).toEqual({ background: "#6d4fc2", text: "#ffffff" });
+    expect(cellPaint({ assignment: onTask("pale"), duplicated: false }, taskColor)).toEqual({ background: "#d6c8f5", text: "#000000" });
+  });
+
+  it("keeps the position's tone without a task, or for a task with no colour", () => {
+    expect(cellPaint({ assignment: onTask(null), duplicated: false }, taskColor)).toBeNull();
+    expect(cellPaint({ assignment: onTask("plain"), duplicated: false }, taskColor)).toBeNull();
+    expect(cellPaint({ assignment: null, duplicated: false }, taskColor)).toBeNull();
+  });
+
+  it("lets the duplicate's paint win", () => {
+    expect(cellPaint({ assignment: onTask("afternoon"), duplicated: true }, taskColor)).toBeNull();
+  });
+
+  it("paints the second person on a position who holds a task, and marks no duplicate", () => {
+    const sheet = buildSheet({
+      dates: ["2026-09-01"],
+      employees: [ana, bruno],
+      assignments: [onTask("afternoon"), assignment("2026-09-01", "bruno", "ACM")],
+      dailyBonuses: [],
+      positions: POSITIONS,
+    });
+    const [anaCell, brunoCell] = sheet.rows.map((row) => row.cells[0]);
+    expect([anaCell.duplicated, brunoCell.duplicated]).toEqual([false, false]);
+    expect(cellPaint(anaCell, taskColor)?.background).toBe("#6d4fc2");
+    expect(cellPaint(brunoCell, taskColor)).toBeNull();
+  });
 });
 
 describe("copyFromPreviousDate", () => {

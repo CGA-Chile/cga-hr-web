@@ -18,11 +18,14 @@ type SheetViewProps = {
   anomalousDateCount: number;
   /** HR and the admin move the open period's end; the supervisor does not. */
   canChangeEnd: boolean;
+  /** The active tasks with a colour of their own, each listed by name beside its colour. */
+  taskColors: readonly { id: string; name: string; color: string }[];
   grid: ReactNode;
 };
 
 /** Editable on arrival, like the day view: every change is recorded in the cell's history. */
-export function SheetView({ ranges, week, params, previousName, anomalousDateCount, canChangeEnd, grid }: SheetViewProps) {
+export function SheetView(props: SheetViewProps) {
+  const { ranges, week, params, previousName, anomalousDateCount, canChangeEnd, taskColors, grid } = props;
   const { current } = ranges;
   const atRange = (start: string) => sheetPath({ start });
 
@@ -66,6 +69,12 @@ export function SheetView({ ranges, week, params, previousName, anomalousDateCou
         <li data-tone="TRIGGER">{sheetCopy.legendTrigger}</li>
         <li data-tone="OTHER">{sheetCopy.legendOther}</li>
         <li data-tone="ABSENCE">{sheetCopy.legendAbsence}</li>
+        {taskColors.map((task) => (
+          <li key={task.id} data-tone="TASK">
+            <span className={styles.swatch} style={{ background: task.color }} />
+            {task.name}
+          </li>
+        ))}
         <li data-tone="DUPLICATED">{sheetCopy.legendDuplicated}</li>
         <li data-tone="SATURDAY">{sheetCopy.legendSaturday}</li>
         <li data-tone="REST">{sheetCopy.legendRestDay}</li>

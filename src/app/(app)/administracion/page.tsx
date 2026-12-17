@@ -177,7 +177,7 @@ function BonusTaskDrawer({ task, doneHref }: { task: BonusTask | null; doneHref:
       closeLabel={adminCopy.cancel}
     >
       {task ? (
-        <BonusTaskForm id={task.id} doneHref={doneHref} defaults={{ name: task.name, active: task.active }} />
+        <BonusTaskForm id={task.id} doneHref={doneHref} defaults={{ name: task.name, active: task.active, color: task.color }} />
       ) : (
         <NewBonusTaskForm doneHref={doneHref} />
       )}

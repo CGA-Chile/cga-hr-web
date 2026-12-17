@@ -191,6 +191,17 @@
   color: var(--color-on-strong);
 }
 
+/* A task's colour comes inline, with the text colour chosen for contrast; the icons follow the text
+   so they stay readable on any background the admin picks. */
+.grid .cell[data-painted] {
+  font-weight: 600;
+}
+
+.cell[data-painted] .marks,
+.cell[data-painted] .mismatch {
+  color: inherit;
+}
+
 /* Red is "someone has to correct this"; amber is "this happened". */
 .mismatch {
   position: absolute;

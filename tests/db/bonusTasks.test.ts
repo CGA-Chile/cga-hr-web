@@ -122,6 +122,32 @@ describe("the bonus task catalogue", () => {
     expect(unwrap(await supervisor.from("bonus_tasks").select("id").eq("id", task))).toHaveLength(1);
     expect(unwrap(await supervisor.from("bonus_task_rates").select("id").eq("bonus_task_id", task))).toEqual([]);
   });
+
+  it("takes a colour when created, and none by default", async () => {
+    const coloured = unwrap(
+      await admin.rpc("create_bonus_task", { p_name: `Tarea ${randomUUID()}`, p_amount: 3_000, p_color: "#6d4fc2" }),
+    );
+    const plain = await createTask();
+    const colours = unwrap(await supervisor.from("bonus_tasks").select("id, color").in("id", [coloured, plain]));
+    expect(new Map(colours.map((task) => [task.id, task.color]))).toEqual(
+      new Map([
+        [coloured, "#6d4fc2"],
+        [plain, null],
+      ]),
+    );
+  });
+
+  it("lets only the admin change the colour, and only to a lowercase #rrggbb", async () => {
+    const task = await createTask();
+    expect((await admin.from("bonus_tasks").update({ color: "#0f766e" }).eq("id", task)).error).toBeNull();
+    expect((await admin.from("bonus_tasks").update({ color: "#0F766E" }).eq("id", task)).error?.code).toBe("23514");
+    expect((await admin.from("bonus_tasks").update({ color: "violet" }).eq("id", task)).error?.code).toBe("23514");
+
+    await editor.from("bonus_tasks").update({ color: "#a83279" }).eq("id", task);
+    expect(unwrap(await service.from("bonus_tasks").select("color").eq("id", task).single()).color).toBe("#0f766e");
+
+    expect((await admin.from("bonus_tasks").update({ color: null }).eq("id", task)).error).toBeNull();
+  });
 });
 
 describe("a task on a cell", () => {

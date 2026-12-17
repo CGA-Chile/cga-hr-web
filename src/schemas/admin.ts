@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { adminCopy } from "@/copy/admin";
+import { HEX_COLOR } from "@/utils/color";
 
 const required = z.string().trim().min(1, adminCopy.required);
 const pesos = z.coerce.number<string>().int(adminCopy.rates.invalidAmount).positive(adminCopy.rates.invalidAmount);
@@ -60,10 +61,17 @@ export const rateVersionSchema = z.object({
 export type RateVersionInput = z.input<typeof rateVersionSchema>;
 export type RateVersionValues = z.output<typeof rateVersionSchema>;
 
+/** The cell's colour on the sheet, stored lowercase; empty or null means none, the position's tone. */
+const taskColor = z
+  .union([z.literal(""), z.string().toLowerCase().regex(HEX_COLOR, adminCopy.tasks.invalidColor)])
+  .nullable()
+  .transform((color) => color || null);
+
 /** The amount goes in with the task; afterwards it changes only through a new rate version. */
-export const newBonusTaskSchema = z.object({ name: required, amount: pesos });
+export const newBonusTaskSchema = z.object({ name: required, amount: pesos, color: taskColor });
 export type NewBonusTaskInput = z.input<typeof newBonusTaskSchema>;
 export type NewBonusTaskValues = z.output<typeof newBonusTaskSchema>;
 
-export const bonusTaskSchema = z.object({ name: required, active: z.boolean() });
+export const bonusTaskSchema = z.object({ name: required, active: z.boolean(), color: taskColor });
+export type BonusTaskInput = z.input<typeof bonusTaskSchema>;
 export type BonusTaskValues = z.output<typeof bonusTaskSchema>;

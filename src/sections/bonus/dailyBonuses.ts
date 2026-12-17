@@ -1,3 +1,4 @@
+import { pricesAfternoons } from "@/domain/bonus/afternoonRate";
 import { calculateDailyBonus } from "@/domain/bonus/calculateDailyBonus";
 import { dayRateOn } from "@/domain/bonus/dayRate";
 import { findSettingsInForce } from "@/domain/bonus/settingsInForce";
@@ -13,7 +14,7 @@ import type {
 import { fetchAllRows, orThrow, type ServerSupabase } from "@/utils/supabase/query";
 import { toBonusAssignment, toBonusPosition } from "./toBonus";
 
-/** One date's calculation, or the fact that no settings version covers it. */
+/** One date's calculation, or the fact that no settings version covers it or can price its afternoons. */
 export type DailyBonus =
   | { date: IsoDate; settings: BonusSettingsVersion; dayRate: DayRate | null; result: DailyBonusResult }
   | { date: IsoDate; settings: null; dayRate: null; result: null };
@@ -120,7 +121,9 @@ export function calculateDates(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, dateAssignments]): DailyBonus => {
       const settings = findSettingsInForce(date, versions);
-      if (!settings) return { date, settings: null, dayRate: null, result: null };
+      if (!settings || !pricesAfternoons(settings, dateAssignments)) {
+        return { date, settings: null, dayRate: null, result: null };
+      }
       const dayRate = dayRateOn(date, settings, calendar.get(date));
       return {
         date,

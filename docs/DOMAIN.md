@@ -569,7 +569,9 @@ un puesto ni una tarea con bono. Ver `docs/adr/0025`.
 El monto de tarde vive en `bonus_settings`, junto con las demás tarifas, y cada día usa el vigente en
 su fecha. El primer monto se guarda en todas las vigencias que no tienen uno: ninguna fecha era de
 tarde antes, así que no cambia nada ya pagado. Cambiarlo después es crear una vigencia nueva. Una
-tarde en una fecha cuya vigencia no tiene monto de tarde es un error de configuración, nunca un 0.
+tarde en una fecha cuya vigencia no tiene monto de tarde es un error de configuración, nunca un 0:
+esa fecha queda sin tarifas, marcada en la planilla, y el cierre no la liquida hasta que el admin fije
+el monto.
 
 ### Color
 

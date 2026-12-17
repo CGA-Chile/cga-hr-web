@@ -21,7 +21,7 @@ export function planAfternoonSettlements(candidate: AfternoonCloseCandidate): Af
   const unpricedDates = new Set<IsoDate>();
   const toSettle = due.flatMap((day): AfternoonSettlementEntry[] => {
     const settings = findSettingsInForce(day.date, candidate.versions);
-    if (!settings) {
+    if (!settings || settings.afternoonRate === null) {
       unpricedDates.add(day.date);
       return [];
     }

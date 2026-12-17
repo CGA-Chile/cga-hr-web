@@ -59,7 +59,10 @@ describe("planAfternoonSettlements", () => {
     expect(result.unpricedDates).toEqual(["2025-12-31"]);
   });
 
-  it("refuses an afternoon under a version with no afternoon rate rather than paying it zero", () => {
-    expect(() => plan([owed("2026-06-10")], [{ ...VERSION, afternoonRate: null }])).toThrow(/No afternoon rate in force/);
+  it("reports a date whose version has no afternoon rate, rather than paying it zero or failing the close", () => {
+    const result = plan([owed("2026-06-10"), owed("2026-07-10")], [{ ...VERSION, afternoonRate: null }, LATER]);
+
+    expect(result.toSettle).toMatchObject([{ date: "2026-07-10", amount: 6_000 }]);
+    expect(result.unpricedDates).toEqual(["2026-06-10"]);
   });
 });

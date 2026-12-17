@@ -29,11 +29,11 @@ type Choice = { positionId: string | null; shift: Shift };
 export function PositionPicker(props: PositionPickerProps) {
   const { date, employeeId, note, groups } = props;
   const [picked, setPicked] = useState<Choice | null>(null);
-  const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
+  const { status, write, pendingCell, pendingShift } = useAssignmentWriter(date, employeeId);
   const stored: Choice = { positionId: props.positionId, shift: props.shift };
   const queued: Choice | null = pendingCell && {
     positionId: pendingCell.positionId,
-    shift: pendingCell.shift ?? stored.shift,
+    shift: pendingShift ?? stored.shift,
   };
   const shown = isFailure(status) ? stored : (picked ?? queued ?? stored);
 

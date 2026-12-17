@@ -15,6 +15,7 @@ export const dayCopy = {
 
   saveNotice: "Cada cambio se guarda al elegir el puesto.",
   noPosition: "— Sin puesto —",
+  afternoonHint: "Turno tarde. Si cambias el puesto aquí, pasa a la mañana.",
   positionGroups: {
     LINE: "Línea de cardas",
     OTHER: "Otros puestos",

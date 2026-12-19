@@ -15,6 +15,7 @@ const BEFORE_CHANGE: BonusSettingsVersion = {
   maxAmountPerPerson: 2_500,
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
   positionRates: new Map([
     [RIETER.id, 4_000],
     [ACM.id, 4_000],
@@ -27,6 +28,7 @@ const AFTER_CHANGE: BonusSettingsVersion = {
   maxAmountPerPerson: 3_000,
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
   positionRates: new Map([
     [RIETER.id, 5_000],
     [ACM.id, 4_500],
@@ -38,8 +40,8 @@ function totalOn(date: string, versions: readonly BonusSettingsVersion[] = VERSI
   const settings = settingsInForceOn(date, versions);
   return calculateDailyBonus({
     assignments: [
-      { employeeId: "a", positionId: RIETER.id, late: false, leftEarly: false, bonusTaskId: null },
-      { employeeId: "b", positionId: ACM.id, late: false, leftEarly: false, bonusTaskId: null },
+      { employeeId: "a", positionId: RIETER.id, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+      { employeeId: "b", positionId: ACM.id, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
     ],
     positions: POSITIONS,
     settings,

@@ -105,6 +105,7 @@ export function BonusTasksTable({ tasks, currentAmount, editHref }: BonusTasksTa
         <tr>
           <th scope="col">{copy.name}</th>
           <th scope="col">{copy.currentAmount}</th>
+          <th scope="col">{copy.color}</th>
           <th scope="col">{copy.active}</th>
           <th scope="col" />
         </tr>
@@ -116,6 +117,13 @@ export function BonusTasksTable({ tasks, currentAmount, editHref }: BonusTasksTa
             <tr key={task.id} className={task.active ? undefined : styles.muted}>
               <td>{task.name}</td>
               <td>{amount === null ? "—" : formatPesos(amount)}</td>
+              <td>
+                {task.color ? (
+                  <span className={styles.swatch} style={{ background: task.color }} title={task.color} />
+                ) : (
+                  copy.noColor
+                )}
+              </td>
               <td>{task.active ? copy.yes : copy.no}</td>
               <td className={styles.actions}>
                 <Link href={editHref(task.id)} scroll={false} className={styles.link}>
@@ -165,6 +173,12 @@ export function RateVersions({ versions, positionName, taskName }: RateVersionsP
                   <td>{formatPesos(rate.amount)}</td>
                 </tr>
               ))}
+              {version.afternoon_rate !== null && (
+                <tr>
+                  <td>{copy.afternoonRate}</td>
+                  <td>{formatPesos(version.afternoon_rate)}</td>
+                </tr>
+              )}
               <tr>
                 <td>{copy.dailyCap}</td>
                 <td>{formatPesos(version.daily_cap)}</td>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BonusPosition, BonusSettingsVersion, DailyBonusResult } from "@/domain/bonus/types";
 import type { DailyBonus } from "../bonus/dailyBonuses";
 import type { Assignment, Employee } from "../day/queries";
-import { buildPanelCells, buildSheet, copyFromPreviousDate, findPanelCell, toneOf, type CellBonus } from "./sheetModel";
+import { buildPanelCells, buildSheet, cellPaint, copyFromPreviousDate, findPanelCell, toneOf, type CellBonus } from "./sheetModel";
 
 const SETTINGS: BonusSettingsVersion = {
   effectiveFrom: "2026-01-01",
@@ -12,6 +12,7 @@ const SETTINGS: BonusSettingsVersion = {
   positionRates: new Map(),
   dayRates: null,
   taskRates: new Map(),
+  afternoonRate: null,
 };
 
 function employee(id: string, firstName: string, active = true): Employee {
@@ -30,6 +31,7 @@ function assignment(date: string, employeeId: string, positionId: string): Assig
     late_notified: null,
     left_early: false,
     bonus_task_id: null,
+    shift: "MORNING",
   };
 }
 
@@ -62,19 +64,21 @@ describe("buildSheet", () => {
       bonus("2026-09-01", {
         scheme: "POSITION_RATE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "RIE", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 800,
         anomalies: [{ kind: "DUPLICATE_OCCUPANCY", positionId: "RIE", occupantCount: 2, affectsAmount: true }],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-02", {
         scheme: "POSITION_RATE",
-        perEmployee: [{ employeeId: "ana", positionId: "ACM", amount: 400, late: false, leftEarly: false, bonusTaskId: null }],
+        perEmployee: [{ employeeId: "ana", positionId: "ACM", amount: 400, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" }],
         total: 400,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
     ],
     positions: POSITIONS,
@@ -141,29 +145,32 @@ describe("the breakdown under each row", () => {
       bonus("2026-09-04", {
         scheme: "EQUAL_SHARE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 300, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "ACM", amount: 0, late: true, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 300, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "ACM", amount: 0, late: true, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 300,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-05", {
         scheme: "DAY_RATE",
-        perEmployee: [{ employeeId: "ana", positionId: "BOD", amount: 900, late: false, leftEarly: false, bonusTaskId: null }],
+        perEmployee: [{ employeeId: "ana", positionId: "BOD", amount: 900, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" }],
         total: 900,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
       bonus("2026-09-07", {
         scheme: "POSITION_RATE",
         perEmployee: [
-          { employeeId: "ana", positionId: "RIE", amount: 200, late: false, leftEarly: false, bonusTaskId: null },
-          { employeeId: "bruno", positionId: "ACM", amount: 150, late: false, leftEarly: false, bonusTaskId: null },
+          { employeeId: "ana", positionId: "RIE", amount: 200, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          { employeeId: "bruno", positionId: "ACM", amount: 150, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
         ],
         total: 350,
         anomalies: [],
         taskBonuses: [],
+        afternoonBonuses: [],
       }),
     ],
     positions: POSITIONS,
@@ -198,10 +205,11 @@ describe("the breakdown under each row", () => {
       dailyBonuses: [
         bonus("2026-09-07", {
           scheme: "POSITION_RATE",
-          perEmployee: [{ employeeId: "ana", positionId: "RIE", amount: 0, late: false, leftEarly: false, bonusTaskId: "truck" }],
+          perEmployee: [{ employeeId: "ana", positionId: "RIE", amount: 0, late: false, leftEarly: false, bonusTaskId: "truck", shift: "MORNING" }],
           total: 0,
           anomalies: [],
           taskBonuses: [{ employeeId: "ana", positionId: "RIE", bonusTaskId: "truck", amount: 3_000 }],
+          afternoonBonuses: [],
         }),
       ],
       positions: POSITIONS,
@@ -211,6 +219,57 @@ describe("the breakdown under each row", () => {
     expect(onTask.rows[0]).toMatchObject({ carding: 0, tasks: 3_000, total: 3_000 });
     expect(onTask.grandTotal).toBe(3_000);
   });
+
+  it("shows an afternoon as the cell's only bonus, in its own breakdown, inside the person's and the date's totals", () => {
+    const inAfternoon = buildSheet({
+      dates: ["2026-09-07"],
+      employees: [ana, bruno],
+      assignments: [{ ...assignment("2026-09-07", "ana", "RIE"), shift: "AFTERNOON" }, assignment("2026-09-07", "bruno", "RIE")],
+      dailyBonuses: [
+        bonus("2026-09-07", {
+          scheme: "EQUAL_SHARE",
+          perEmployee: [
+            { employeeId: "ana", positionId: "RIE", amount: 0, late: false, leftEarly: false, bonusTaskId: null, shift: "AFTERNOON" },
+            { employeeId: "bruno", positionId: "RIE", amount: 300, late: false, leftEarly: false, bonusTaskId: null, shift: "MORNING" },
+          ],
+          total: 300,
+          anomalies: [],
+          taskBonuses: [],
+          afternoonBonuses: [{ employeeId: "ana", positionId: "RIE", amount: 5_000 }],
+        }),
+      ],
+      positions: POSITIONS,
+    });
+    const [anaRow, brunoRow] = inAfternoon.rows;
+
+    expect(anaRow.cells[0].bonus).toEqual({ amount: 5_000, incomplete: false, basis: { scheme: "AFTERNOON" } });
+    expect(anaRow).toMatchObject({ carding: 0, afternoon: 5_000, total: 5_000 });
+    expect(brunoRow.cells[0].bonus).toEqual({ amount: 300, incomplete: false, basis: { scheme: "EQUAL_SHARE", sharedBy: 1 } });
+    expect(inAfternoon.rows.map((row) => row.cells[0].duplicated)).toEqual([false, false]);
+    expect(inAfternoon.days[0].total).toBe(5_300);
+  });
+
+  it("counts a date whose only bonus is an afternoon", () => {
+    const onlyAfternoon = buildSheet({
+      dates: ["2026-09-07"],
+      employees: [ana],
+      assignments: [{ ...assignment("2026-09-07", "ana", "BOD"), shift: "AFTERNOON" }],
+      dailyBonuses: [
+        bonus("2026-09-07", {
+          scheme: "POSITION_RATE",
+          perEmployee: [],
+          total: 0,
+          anomalies: [],
+          taskBonuses: [],
+          afternoonBonuses: [{ employeeId: "ana", positionId: "BOD", amount: 5_000 }],
+        }),
+      ],
+      positions: POSITIONS,
+    });
+
+    expect(onlyAfternoon.days[0].total).toBe(5_000);
+    expect(onlyAfternoon.grandTotal).toBe(5_000);
+  });
 });
 
 it("colours a cell by what its position is, never by its code", () => {
@@ -218,6 +277,52 @@ it("colours a cell by what its position is, never by its code", () => {
   expect(toneOf({ type: "WORK", bonus_eligible: true, triggers_equal_share: true })).toBe("TRIGGER");
   expect(toneOf({ type: "WORK", bonus_eligible: false, triggers_equal_share: false })).toBe("OTHER");
   expect(toneOf({ type: "ABSENCE", bonus_eligible: false, triggers_equal_share: false })).toBe("ABSENCE");
+});
+
+describe("cellPaint", () => {
+  const taskColors = new Map([["violet", "#6d4fc2"], ["pale", "#d6c8f5"], ["plain", null]]);
+  const colors = { task: (id: string) => taskColors.get(id) ?? null, afternoon: "#f2b705" };
+  const onTask = (bonusTaskId: string | null) => ({ ...assignment("2026-09-01", "ana", "ACM"), bonus_task_id: bonusTaskId });
+  const inAfternoon = (bonusTaskId: string | null = null) => ({ ...onTask(bonusTaskId), shift: "AFTERNOON" as const });
+
+  it("paints a task holder's cell in the task's colour, with text that reads on it", () => {
+    expect(cellPaint({ assignment: onTask("violet"), duplicated: false }, colors)).toEqual({ background: "#6d4fc2", text: "#ffffff" });
+    expect(cellPaint({ assignment: onTask("pale"), duplicated: false }, colors)).toEqual({ background: "#d6c8f5", text: "#000000" });
+  });
+
+  it("paints an afternoon cell in the afternoon's colour, with text that reads on it", () => {
+    expect(cellPaint({ assignment: inAfternoon(), duplicated: false }, colors)).toEqual({ background: "#f2b705", text: "#000000" });
+  });
+
+  it("puts a task's colour over the afternoon's, and the afternoon's over a task with no colour", () => {
+    expect(cellPaint({ assignment: inAfternoon("violet"), duplicated: false }, colors)?.background).toBe("#6d4fc2");
+    expect(cellPaint({ assignment: inAfternoon("plain"), duplicated: false }, colors)?.background).toBe("#f2b705");
+  });
+
+  it("keeps the position's tone on a morning without a task, or with a task with no colour", () => {
+    expect(cellPaint({ assignment: onTask(null), duplicated: false }, colors)).toBeNull();
+    expect(cellPaint({ assignment: onTask("plain"), duplicated: false }, colors)).toBeNull();
+    expect(cellPaint({ assignment: null, duplicated: false }, colors)).toBeNull();
+  });
+
+  it("lets the duplicate's paint win", () => {
+    expect(cellPaint({ assignment: onTask("violet"), duplicated: true }, colors)).toBeNull();
+    expect(cellPaint({ assignment: inAfternoon(), duplicated: true }, colors)).toBeNull();
+  });
+
+  it("paints the second person on a position who holds a task, and marks no duplicate", () => {
+    const sheet = buildSheet({
+      dates: ["2026-09-01"],
+      employees: [ana, bruno],
+      assignments: [onTask("violet"), assignment("2026-09-01", "bruno", "ACM")],
+      dailyBonuses: [],
+      positions: POSITIONS,
+    });
+    const [anaCell, brunoCell] = sheet.rows.map((row) => row.cells[0]);
+    expect([anaCell.duplicated, brunoCell.duplicated]).toEqual([false, false]);
+    expect(cellPaint(anaCell, colors)?.background).toBe("#6d4fc2");
+    expect(cellPaint(brunoCell, colors)).toBeNull();
+  });
 });
 
 describe("copyFromPreviousDate", () => {
@@ -232,8 +337,16 @@ describe("copyFromPreviousDate", () => {
 
     expect(copyFromPreviousDate("2026-09-02", rows, assignments)).toEqual({
       from: "2026-09-01",
-      cells: [{ employeeId: "ana", positionId: "RIE" }],
+      cells: [{ employeeId: "ana", positionId: "RIE", shift: "MORNING" }],
     });
+  });
+
+  it("copies each cell's shift with its position", () => {
+    const assignments = [{ ...assignment("2026-09-01", "ana", "RIE"), shift: "AFTERNOON" as const }];
+
+    expect(copyFromPreviousDate("2026-09-02", rows, assignments)?.cells).toEqual([
+      { employeeId: "ana", positionId: "RIE", shift: "AFTERNOON" },
+    ]);
   });
 
   it("skips back over empty dates, so Monday copies Saturday", () => {
@@ -261,7 +374,7 @@ describe("panel cells", () => {
     },
   ];
 
-  it("hands the panel what the cell holds: position, note, marks and task", () => {
+  it("hands the panel what the cell holds: position, note, marks, task and shift", () => {
     const cells = buildPanelCells(rows, true);
     expect(findPanelCell(cells, { date: "2026-09-01", employeeId: "ana" }).assignment).toEqual({
       position_id: "RIE",
@@ -270,6 +383,7 @@ describe("panel cells", () => {
       late_notified: true,
       left_early: false,
       bonus_task_id: null,
+      shift: "MORNING",
     });
   });
 

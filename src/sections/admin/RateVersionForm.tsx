@@ -15,6 +15,7 @@ type RateVersionFormProps = {
   triggerNames: string;
   /** Every task, retired ones too: a cell marked before it was retired is still priced. */
   tasks: readonly { id: string; name: string }[];
+  /** Without an afternoon rate the field is left out: the first one is set from Turno tarde. */
   defaults: RateVersionInput;
   doneHref: string;
 };
@@ -53,6 +54,15 @@ export function RateVersionForm({ positions, triggerNames, tasks, defaults, done
           <input type="number" inputMode="numeric" {...register(`taskRates.${task.id}`)} />
         </FormField>
       ))}
+      {defaults.afternoonRate !== undefined && (
+        <FormField
+          label={copy.afternoonRate}
+          hint={copy.afternoonRateHint}
+          error={formState.errors.afternoonRate?.message}
+        >
+          <input type="number" inputMode="numeric" {...register("afternoonRate")} />
+        </FormField>
+      )}
       <FormField label={copy.dailyCap} error={formState.errors.dailyCap?.message}>
         <input type="number" inputMode="numeric" {...register("dailyCap")} />
       </FormField>

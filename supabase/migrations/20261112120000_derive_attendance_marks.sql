@@ -16,7 +16,11 @@
 -- 5. private.guard_history_acknowledgement: source joins the immutable tuple.
 -- 6. apply_assignment_operation: a work day the stage covers takes its marks from Workera.
 -- 7. recompute_attendance_marks: re-derives a range, attributing the change to the system.
--- 8. review_history: carries source.
+--
+-- review_history carries the source too, but that was moved to the reconciliation migration
+-- 20261219120000: the afternoon shift (20261216120000) replaces this view to append its shift
+-- columns, and `create or replace view` only appends, so this migration must not leave `source`
+-- sitting where the shift columns go. The reconciliation migration adds `source` after them.
 
 -- 1 -------------------------------------------------------------------------------------------
 
@@ -286,101 +290,3 @@ $$;
 
 revoke execute on function public.recompute_attendance_marks from public, anon;
 grant execute on function public.recompute_attendance_marks to authenticated, service_role;
-
--- 8 -------------------------------------------------------------------------------------------
-
--- As before, with source appended last, as a view replacement requires. A calendar row has none.
-create or replace view public.review_history with (security_invoker = true) as
-select
-  history.id                    as history_id,
-  history.assignment_id,
-  history.date,
-  history.employee_id,
-  history.previous_position_id,
-  history.new_position_id,
-  history.changed_by,
-  history.changed_at,
-  period.id                     as period_id,
-  history.acknowledged_at,
-  history.acknowledged_by,
-  'ASSIGNMENT'::text            as kind,
-  null::boolean                 as previous_holiday,
-  null::boolean                 as new_holiday,
-  null::int                     as previous_day_rate,
-  null::int                     as new_day_rate,
-  history.previous_late,
-  history.new_late,
-  history.previous_late_notified,
-  history.new_late_notified,
-  history.previous_left_early,
-  history.new_left_early,
-  history.previous_bonus_task_id,
-  history.new_bonus_task_id,
-  history.source
-from public.assignment_history history
-join public.assignments assignment on assignment.id = history.assignment_id
-join lateral (
-  select closed.id
-  from public.periods closed
-  where closed.status = 'CLOSED'
-    and closed.deleted_at is null
-    and history.changed_at > closed.closed_at
-    and (
-      closed.id = assignment.settled_in_period_id
-      or closed.id = assignment.production_settled_in_period_id
-      or closed.id = assignment.compliance_settled_in_period_id
-      or (
-        history.date between closed.start_date and closed.end_date
-        and (
-          private.is_paid_assignment(history.date, history.previous_position_id)
-          or private.is_paid_assignment(history.date, history.new_position_id)
-          or history.previous_bonus_task_id is distinct from history.new_bonus_task_id
-          or (
-            closed.working_days is not null
-            and (
-              private.matters_for_period_bonuses(history.date, history.previous_position_id)
-              or private.matters_for_period_bonuses(history.date, history.new_position_id)
-              or coalesce(history.previous_late, false) is distinct from coalesce(history.new_late, false)
-            )
-          )
-        )
-      )
-    )
-  order by (closed.id is not distinct from assignment.settled_in_period_id) desc
-  limit 1
-) period on true
-where history.deleted_at is null
-union all
-select
-  history.id,
-  null,
-  history.date,
-  null,
-  null,
-  null,
-  history.changed_by,
-  history.changed_at,
-  closed.id,
-  history.acknowledged_at,
-  history.acknowledged_by,
-  'CALENDAR',
-  history.previous_holiday,
-  history.new_holiday,
-  history.previous_day_rate,
-  history.new_day_rate,
-  null,
-  null,
-  null,
-  null,
-  null,
-  null,
-  null,
-  null,
-  null
-from public.calendar_date_history history
-join public.periods closed
-  on closed.status = 'CLOSED'
- and closed.deleted_at is null
- and history.date between closed.start_date and closed.end_date
- and history.changed_at > closed.closed_at
-where history.deleted_at is null;

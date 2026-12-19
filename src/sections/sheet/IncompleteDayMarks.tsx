@@ -16,6 +16,8 @@ type IncompleteDayMarksProps = {
   note: string | null;
   /** Stage 2's start: from this date on, Workera decides the marks and the buttons go away. */
   appliesFrom: string | null;
+  /** An afternoon keeps its amount whatever the marks say; the hint says so. */
+  afternoon: boolean;
 } & Marks;
 
 /**
@@ -35,7 +37,7 @@ export function IncompleteDayMarks({ date, appliesFrom, ...rest }: IncompleteDay
 
 type MarksProps = Omit<IncompleteDayMarksProps, "appliesFrom">;
 
-function ManualMarks({ date, employeeId, positionId, note, ...stored }: MarksProps) {
+function ManualMarks({ date, employeeId, positionId, note, afternoon, ...stored }: MarksProps) {
   const [picked, setPicked] = useState<Marks | null>(null);
   const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
   const queued: Marks | null = pendingCell
@@ -60,7 +62,7 @@ function ManualMarks({ date, employeeId, positionId, note, ...stored }: MarksPro
   return (
     <section className={styles.marks}>
       <h3 className={styles.heading}>{sheetCopy.incompleteTitle}</h3>
-      <p className={styles.muted}>{sheetCopy.incompleteHint}</p>
+      <p className={styles.muted}>{afternoon ? sheetCopy.incompleteAfternoonHint : sheetCopy.incompleteHint}</p>
       <fieldset className={styles.group}>
         <legend className={styles.markLabel}>
           <LateIcon size={13} />
@@ -105,7 +107,7 @@ function ManualMarks({ date, employeeId, positionId, note, ...stored }: MarksPro
  * notice is still the editor's to add, so its two buttons stay; no one can add a late Workera did
  * not read.
  */
-function WorkeraMarks({ date, employeeId, positionId, note, ...stored }: MarksProps) {
+function WorkeraMarks({ date, employeeId, positionId, note, afternoon, ...stored }: MarksProps) {
   const { status, write, pendingCell } = useAssignmentWriter(date, employeeId);
   const notified = pendingCell?.lateNotified ?? stored.lateNotified;
 
@@ -116,7 +118,7 @@ function WorkeraMarks({ date, employeeId, positionId, note, ...stored }: MarksPr
   return (
     <section className={styles.marks}>
       <h3 className={styles.heading}>{sheetCopy.incompleteTitle}</h3>
-      <p className={styles.muted}>{sheetCopy.workeraMarksHint}</p>
+      <p className={styles.muted}>{afternoon ? sheetCopy.incompleteAfternoonHint : sheetCopy.workeraMarksHint}</p>
       {!stored.late && !stored.leftEarly && <p className={styles.muted}>{sheetCopy.workeraFullDay}</p>}
       {stored.late && (
         <fieldset className={styles.group}>

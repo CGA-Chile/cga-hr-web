@@ -65,6 +65,33 @@
   cursor: pointer;
 }
 
+/* The task's colour on the sheet, so the button reads like the cell it will paint. */
+.taskColor {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+/* The afternoon shift, folded under the morning's positions. */
+.shift {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-4);
+}
+
+.shiftSummary {
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shift:not([open]) .shiftSummary {
+  margin-bottom: 0;
+}
+
 .option[aria-pressed="true"] {
   border-color: var(--color-accent);
   background: var(--color-accent-surface);
@@ -402,6 +429,8 @@
 }
 
 .tileBefore {
+  padding: 0 4px;
+  border-radius: 4px;
   color: var(--color-text-muted);
 }
 

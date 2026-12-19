@@ -15,6 +15,7 @@ export const dayCopy = {
 
   saveNotice: "Cada cambio se guarda al elegir el puesto.",
   noPosition: "— Sin puesto —",
+  afternoonHint: "Turno tarde. Si cambias el puesto aquí, pasa a la mañana.",
   positionGroups: {
     LINE: "Línea de cardas",
     OTHER: "Otros puestos",
@@ -46,6 +47,8 @@ export const dayCopy = {
   markedBonusTask: (task: string) => `Tarea: ${task}`,
   unmarkedBonusTask: (task: string) => `Se quitó la tarea: ${task}`,
   bonusTaskSuffix: (task: string) => `(${task})`,
+  movedToShift: { MORNING: "Pasó al turno mañana", AFTERNOON: "Pasó al turno tarde" },
+  shiftSuffix: { MORNING: "(mañana)", AFTERNOON: "(tarde)" },
   unknownUser: "alguien",
   note: "Nota",
   saveNote: "Guardar nota",

@@ -1,7 +1,8 @@
 import { findDuplicatedPositions } from "@/domain/bonus/duplicates";
-import type { BonusPosition, BonusScheme, DailyBonusResult, EmployeeBonus, IsoDate } from "@/domain/bonus/types";
+import type { BonusPosition, BonusScheme, DailyBonusResult, EmployeeBonus, IsoDate, Shift } from "@/domain/bonus/types";
 import { earnsDailyBonus } from "@/domain/bonus/fullDay";
 import type { MismatchReason } from "@/domain/attendance/mismatch";
+import { readableTextOn } from "@/utils/color";
 import type { MismatchOf } from "../attendance/mismatches";
 import type { DailyBonus } from "../bonus/dailyBonuses";
 import { toBonusAssignment } from "../bonus/toBonus";
@@ -16,11 +17,12 @@ export type BonusBasis =
   | { scheme: "POSITION_RATE" }
   | { scheme: "EQUAL_SHARE"; sharedBy: number }
   | { scheme: "DAY_RATE" }
-  | { scheme: "TASK"; bonusTaskId: string };
+  | { scheme: "TASK"; bonusTaskId: string }
+  | { scheme: "AFTERNOON" };
 
 /**
- * One person's bonus on one date: the line's, the day rate's, or a bonus task's, which replaces
- * both. Incomplete: listed at zero for arriving late or leaving early.
+ * One person's bonus on one date: the line's, the day rate's, a bonus task's or an afternoon's,
+ * either of which replaces both. Incomplete: listed at zero for arriving late or leaving early.
  */
 export type CellBonus = { amount: number; incomplete: boolean; basis: BonusBasis };
 
@@ -43,11 +45,12 @@ export type SheetRow = {
   carding: number;
   dayRate: number;
   tasks: number;
+  afternoon: number;
 };
 
 export type SheetDay = {
   date: IsoDate;
-  /** What the date pays: the line's or the day rate's bonus plus its tasks. Null when it pays nobody. */
+  /** What the date pays: the line's or the day rate's bonus plus its tasks and afternoons. Null when it pays nobody. */
   total: number | null;
   /** Something to look at: an anomaly, or no rates in force. Same rule as the notices list. */
   flagged: boolean;
@@ -70,6 +73,27 @@ export function toneOf(position: Pick<Position, "type" | "bonus_eligible" | "tri
   if (position.type === "ABSENCE") return "ABSENCE";
   if (position.triggers_equal_share) return "TRIGGER";
   return position.bonus_eligible ? "LINE" : "OTHER";
+}
+
+/** A colour over the position's tone, from a bonus task or the afternoon: the background and the text that reads on it. */
+export type CellPaint = { background: string; text: string };
+
+export type CellColors = { task: (bonusTaskId: string) => string | null; afternoon: string };
+
+/**
+ * The colour a cell takes over its position's tone, or null to keep the tone. First match wins:
+ * the duplicate's own paint (null here), the bonus task's colour, the afternoon's colour. Neither a
+ * task holder nor an afternoon is an occupant when looking for duplicates (docs/adr/0021,
+ * docs/adr/0025), so the duplicate's paint rarely meets theirs; should those rules change, it still wins.
+ */
+export function cellPaint(
+  cell: Pick<SheetCell, "assignment" | "duplicated">,
+  { task, afternoon }: CellColors,
+): CellPaint | null {
+  if (!cell.assignment || cell.duplicated) return null;
+  const { bonus_task_id: bonusTaskId, shift } = cell.assignment;
+  const background = (bonusTaskId ? task(bonusTaskId) : null) ?? (shift === "AFTERNOON" ? afternoon : null);
+  return background ? { background, text: readableTextOn(background) } : null;
 }
 
 /**
@@ -102,7 +126,8 @@ export function buildSheet({ dates, employees, assignments, dailyBonuses, positi
       const carding = sumBonuses(cells, isCarding);
       const dayRate = sumBonuses(cells, (basis) => basis.scheme === "DAY_RATE");
       const tasks = sumBonuses(cells, (basis) => basis.scheme === "TASK");
-      return { employee, cells, total: carding + dayRate + tasks, carding, dayRate, tasks };
+      const afternoon = sumBonuses(cells, (basis) => basis.scheme === "AFTERNOON");
+      return { employee, cells, total: carding + dayRate + tasks + afternoon, carding, dayRate, tasks, afternoon };
     });
 
   const days = dates.map((date) => {
@@ -120,8 +145,9 @@ export function buildSheet({ dates, employees, assignments, dailyBonuses, positi
 }
 
 function dayTotal(result: DailyBonusResult): number | null {
-  if (result.perEmployee.length === 0 && result.taskBonuses.length === 0) return null;
-  return result.total + result.taskBonuses.reduce((sum, task) => sum + task.amount, 0);
+  const apart = [...result.taskBonuses, ...result.afternoonBonuses];
+  if (result.perEmployee.length === 0 && apart.length === 0) return null;
+  return result.total + apart.reduce((sum, bonus) => sum + bonus.amount, 0);
 }
 
 /** The carding line's own schemes, as the breakdown and the totals split them. */
@@ -153,9 +179,12 @@ function duplicatedPositionsByDate(
   );
 }
 
+/** A bonus task first, then an afternoon, then the line or the day rate: the first two replace the third. */
 function cellBonus({ result }: DailyBonus, employeeId: string): CellBonus | null {
   const task = result?.taskBonuses.find((candidate) => candidate.employeeId === employeeId);
   if (task) return { amount: task.amount, incomplete: false, basis: { scheme: "TASK", bonusTaskId: task.bonusTaskId } };
+  const afternoon = result?.afternoonBonuses.find((candidate) => candidate.employeeId === employeeId);
+  if (afternoon) return { amount: afternoon.amount, incomplete: false, basis: { scheme: "AFTERNOON" } };
   const entry = result?.perEmployee.find((candidate) => candidate.employeeId === employeeId);
   if (!result || !entry) return null;
   return { amount: entry.amount, incomplete: !earnsDailyBonus(entry), basis: basisOf(result.scheme, result.perEmployee) };
@@ -171,12 +200,12 @@ function sumBonuses(cells: readonly SheetCell[], counts: (basis: BonusBasis) => 
   return cells.reduce((sum, { bonus }) => sum + (bonus && counts(bonus.basis) ? bonus.amount : 0), 0);
 }
 
-export type ColumnCopy = { from: IsoDate; cells: { employeeId: string; positionId: string }[] };
+export type ColumnCopy = { from: IsoDate; cells: { employeeId: string; positionId: string; shift: Shift }[] };
 
 /**
  * The column copy: the date's empty cells, among the people on the sheet, filled from the latest
  * earlier date that has anything recorded, so a Monday copies Saturday rather than an empty
- * Sunday. A cell that already holds anything, an absence included, is left alone. Null when no
+ * Sunday. Each cell keeps its shift. A cell that already holds anything, an absence included, is left alone. Null when no
  * earlier date in the assignments given has anything.
  */
 export function copyFromPreviousDate(
@@ -191,16 +220,21 @@ export function copyFromPreviousDate(
     .at(-1);
   if (!from) return null;
 
-  const positionOn = (day: IsoDate, employeeId: string) =>
-    assignments.find((assignment) => assignment.date === day && assignment.employee_id === employeeId)?.position_id;
+  const heldOn = (day: IsoDate, employeeId: string) =>
+    assignments.find((assignment) => assignment.date === day && assignment.employee_id === employeeId);
   const cells = rows.flatMap(({ employee }) => {
-    const positionId = positionOn(from, employee.id);
-    return positionId && !positionOn(date, employee.id) ? [{ employeeId: employee.id, positionId }] : [];
+    const held = heldOn(from, employee.id);
+    return held && !heldOn(date, employee.id)
+      ? [{ employeeId: employee.id, positionId: held.position_id, shift: held.shift }]
+      : [];
   });
   return { from, cells };
 }
 
-export type PanelAssignment = Pick<Assignment, "position_id" | "note" | "late" | "late_notified" | "left_early" | "bonus_task_id">;
+export type PanelAssignment = Pick<
+  Assignment,
+  "position_id" | "note" | "late" | "late_notified" | "left_early" | "bonus_task_id" | "shift"
+>;
 type PanelCell = { assignment: PanelAssignment | null; bonus?: CellBonus | null; mismatch?: MismatchReason };
 export type PanelCells = { amounts: boolean; byCell: Record<string, PanelCell> };
 
@@ -238,6 +272,6 @@ export function findPanelCell(
 }
 
 function panelAssignment(assignment: Assignment): PanelAssignment {
-  const { position_id, note, late, late_notified, left_early, bonus_task_id } = assignment;
-  return { position_id, note, late, late_notified, left_early, bonus_task_id };
+  const { position_id, note, late, late_notified, left_early, bonus_task_id, shift } = assignment;
+  return { position_id, note, late, late_notified, left_early, bonus_task_id, shift };
 }

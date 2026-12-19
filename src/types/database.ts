@@ -34,6 +34,92 @@ export type Database = {
   }
   public: {
     Tables: {
+      afternoon_settlements: {
+        Row: {
+          amount: number
+          assignment_id: string
+          created_at: string
+          date: string
+          deleted_at: string | null
+          employee_id: string
+          id: string
+          period_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          assignment_id: string
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          employee_id: string
+          id?: string
+          period_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          assignment_id?: string
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          employee_id?: string
+          id?: string
+          period_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "afternoon_settlements_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "afternoon_owed_days"
+            referencedColumns: ["assignment_id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "bonus_task_owed_days"
+            referencedColumns: ["assignment_id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "period_bonus_owed_days"
+            referencedColumns: ["assignment_id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "period_bonus_owed_days"
+            referencedColumns: ["origin_period_id"]
+          },
+          {
+            foreignKeyName: "afternoon_settlements_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applied_operations: {
         Row: {
           applied_at: string
@@ -81,11 +167,13 @@ export type Database = {
           new_late_notified: boolean | null
           new_left_early: boolean | null
           new_position_id: string | null
+          new_shift: Database["public"]["Enums"]["shift"] | null
           previous_bonus_task_id: string | null
           previous_late: boolean | null
           previous_late_notified: boolean | null
           previous_left_early: boolean | null
           previous_position_id: string | null
+          previous_shift: Database["public"]["Enums"]["shift"] | null
           source: string
           updated_at: string
         }
@@ -105,11 +193,13 @@ export type Database = {
           new_late_notified?: boolean | null
           new_left_early?: boolean | null
           new_position_id?: string | null
+          new_shift?: Database["public"]["Enums"]["shift"] | null
           previous_bonus_task_id?: string | null
           previous_late?: boolean | null
           previous_late_notified?: boolean | null
           previous_left_early?: boolean | null
           previous_position_id?: string | null
+          previous_shift?: Database["public"]["Enums"]["shift"] | null
           source?: string
           updated_at?: string
         }
@@ -129,15 +219,24 @@ export type Database = {
           new_late_notified?: boolean | null
           new_left_early?: boolean | null
           new_position_id?: string | null
+          new_shift?: Database["public"]["Enums"]["shift"] | null
           previous_bonus_task_id?: string | null
           previous_late?: boolean | null
           previous_late_notified?: boolean | null
           previous_left_early?: boolean | null
           previous_position_id?: string | null
+          previous_shift?: Database["public"]["Enums"]["shift"] | null
           source?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "assignment_history_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "afternoon_owed_days"
+            referencedColumns: ["assignment_id"]
+          },
           {
             foreignKeyName: "assignment_history_assignment_id_fkey"
             columns: ["assignment_id"]
@@ -214,6 +313,7 @@ export type Database = {
           production_settled_in_period_id: string | null
           settled_amount: number | null
           settled_in_period_id: string | null
+          shift: Database["public"]["Enums"]["shift"]
           updated_at: string
           updated_by: string | null
         }
@@ -234,6 +334,7 @@ export type Database = {
           production_settled_in_period_id?: string | null
           settled_amount?: number | null
           settled_in_period_id?: string | null
+          shift?: Database["public"]["Enums"]["shift"]
           updated_at?: string
           updated_by?: string | null
         }
@@ -254,6 +355,7 @@ export type Database = {
           production_settled_in_period_id?: string | null
           settled_amount?: number | null
           settled_in_period_id?: string | null
+          shift?: Database["public"]["Enums"]["shift"]
           updated_at?: string
           updated_by?: string | null
         }
@@ -502,6 +604,7 @@ export type Database = {
       }
       bonus_settings: {
         Row: {
+          afternoon_rate: number | null
           compliance_amount: number | null
           created_at: string
           daily_cap: number
@@ -519,6 +622,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          afternoon_rate?: number | null
           compliance_amount?: number | null
           created_at?: string
           daily_cap: number
@@ -536,6 +640,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          afternoon_rate?: number | null
           compliance_amount?: number | null
           created_at?: string
           daily_cap?: number
@@ -641,6 +746,13 @@ export type Database = {
             foreignKeyName: "bonus_task_settlements_assignment_id_fkey"
             columns: ["assignment_id"]
             isOneToOne: false
+            referencedRelation: "afternoon_owed_days"
+            referencedColumns: ["assignment_id"]
+          },
+          {
+            foreignKeyName: "bonus_task_settlements_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
             referencedRelation: "assignments"
             referencedColumns: ["id"]
           },
@@ -691,6 +803,7 @@ export type Database = {
       bonus_tasks: {
         Row: {
           active: boolean
+          color: string | null
           created_at: string
           deleted_at: string | null
           id: string
@@ -699,6 +812,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          color?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -707,6 +821,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          color?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -1168,8 +1283,49 @@ export type Database = {
           },
         ]
       }
+      shift_settings: {
+        Row: {
+          afternoon_color: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          afternoon_color?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          afternoon_color?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
+      afternoon_owed_days: {
+        Row: {
+          assignment_id: string | null
+          date: string | null
+          employee_id: string | null
+          paid_amount: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bonus_task_owed_days: {
         Row: {
           assignment_id: string | null
@@ -1254,6 +1410,7 @@ export type Database = {
           new_late_notified: boolean | null
           new_left_early: boolean | null
           new_position_id: string | null
+          new_shift: Database["public"]["Enums"]["shift"] | null
           period_id: string | null
           previous_bonus_task_id: string | null
           previous_day_rate: number | null
@@ -1262,6 +1419,7 @@ export type Database = {
           previous_late_notified: boolean | null
           previous_left_early: boolean | null
           previous_position_id: string | null
+          previous_shift: Database["public"]["Enums"]["shift"] | null
           source: string | null
         }
         Relationships: []
@@ -1295,6 +1453,7 @@ export type Database = {
           p_note?: string
           p_op_id: string
           p_position_id?: string
+          p_shift?: Database["public"]["Enums"]["shift"]
         }
         Returns: undefined
       }
@@ -1304,6 +1463,7 @@ export type Database = {
           p_employee_id: string
           p_note?: string
           p_position_id?: string
+          p_shift?: Database["public"]["Enums"]["shift"]
         }
         Returns: {
           changed_date: string
@@ -1313,10 +1473,12 @@ export type Database = {
           previous_left_early: boolean
           previous_note: string
           previous_position_id: string
+          previous_shift: Database["public"]["Enums"]["shift"]
         }[]
       }
       close_period: {
         Args: {
+          p_afternoon_settlements?: Json
           p_next_end: string
           p_next_name: string
           p_period_bonuses?: Json
@@ -1328,6 +1490,7 @@ export type Database = {
       }
       create_bonus_settings_version: {
         Args: {
+          p_afternoon_rate?: number
           p_compliance_amount?: number
           p_daily_cap: number
           p_effective_from: string
@@ -1344,7 +1507,7 @@ export type Database = {
         Returns: string
       }
       create_bonus_task: {
-        Args: { p_amount: number; p_name: string }
+        Args: { p_amount: number; p_color?: string; p_name: string }
         Returns: string
       }
       recompute_attendance_marks: {
@@ -1364,6 +1527,7 @@ export type Database = {
         Args: { p_failure: string; p_from: string; p_to: string }
         Returns: undefined
       }
+      set_afternoon_rate: { Args: { p_amount: number }; Returns: number }
       set_calendar_date: {
         Args: { p_date: string; p_day_rate?: number; p_holiday: boolean }
         Returns: undefined
@@ -1383,7 +1547,7 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      shift: "MORNING" | "AFTERNOON"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1513,7 +1677,9 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      shift: ["MORNING", "AFTERNOON"],
+    },
   },
 } as const
 

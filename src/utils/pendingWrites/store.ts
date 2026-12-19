@@ -4,6 +4,8 @@
  * the database.
  */
 
+import type { Shift } from "@/domain/bonus/types";
+
 export type PendingOperation = {
   opId: string;
   date: string;
@@ -16,6 +18,8 @@ export type PendingOperation = {
   leftEarly?: boolean;
   /** Undefined leaves the stored task alone; null removes it. */
   bonusTaskId?: string | null;
+  /** Undefined leaves the stored shift alone; operations queued before the shift existed lack it. */
+  shift?: Shift;
   queuedAt: number;
 };
 

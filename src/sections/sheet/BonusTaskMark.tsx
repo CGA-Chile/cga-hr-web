@@ -57,6 +57,7 @@ export function BonusTaskMark({ date, employeeId, positionId, note, bonusTaskId,
             onClick={() => toggle(task.id)}
             className={styles.option}
           >
+            {task.color && <span className={styles.taskColor} style={{ background: task.color }} />}
             {task.name}
           </button>
         ))}

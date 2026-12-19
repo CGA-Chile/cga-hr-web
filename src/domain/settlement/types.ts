@@ -85,3 +85,25 @@ export type TaskSettlementPlan = {
   /** Dates with a task owed and no settings version to price it with. */
   unpricedDates: IsoDate[];
 };
+
+/**
+ * An afternoon no close has paid yet. `paidAmount` is what that person's date already settled on
+ * the line, the day rate, a bonus task or an earlier afternoon settlement.
+ */
+export type OwedAfternoon = {
+  assignmentId: string;
+  date: IsoDate;
+  employeeId: string;
+  paidAmount: number;
+};
+
+export type AfternoonSettlementEntry = Omit<OwedAfternoon, "paidAmount"> & {
+  amount: number;
+  kind: SettlementKind;
+};
+
+export type AfternoonSettlementPlan = {
+  toSettle: AfternoonSettlementEntry[];
+  /** Dates with an afternoon owed and no settings version to price it with. */
+  unpricedDates: IsoDate[];
+};

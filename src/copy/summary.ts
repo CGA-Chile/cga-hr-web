@@ -22,6 +22,10 @@ export const summaryCopy = {
   tasksTitle: "Tareas con bono",
   tasksHint: "Ese día ganan solo el bono de la tarea. No entra en el total de la línea ni en el tope.",
   taskLine: (task: string, count: number, total: string) => `${task}: ${people(count)} · ${total}`,
+  onAfternoon: "Turno tarde, $0",
+  afternoonTitle: "Turno tarde",
+  afternoonHint: "Ganan solo el monto de tarde, en cualquier puesto. No entra en el total de la línea ni en el tope.",
+  afternoonLine: (count: number, total: string) => `${people(count)} · ${total}`,
   incomplete: (late: boolean, leftEarly: boolean) =>
     `${late && leftEarly ? "Atraso y salida temprana" : late ? "Atraso" : "Salida temprana"}, $0`,
   aboveCap: (total: string, cap: string) => `Total del día: ${total} — sobre el tope de ${cap}.`,

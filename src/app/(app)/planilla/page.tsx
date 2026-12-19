@@ -23,6 +23,7 @@ import { personBonuses } from "@/sections/sheet/personBonuses";
 import { DayPanel, PeriodEndPanel } from "@/sections/sheet/SheetPanels";
 import { datesOf, resolveSheetRanges, resolveWeek } from "@/sections/sheet/sheetRange";
 import { SheetView } from "@/sections/sheet/SheetView";
+import { loadAfternoonColor } from "@/sections/shift/queries";
 import { addDays, isIsoDate, todayInChile } from "@/utils/chileDate";
 import { loadCurrentProfile, seesAmounts } from "@/utils/supabase/currentProfile";
 import { createSupabaseServerClient } from "@/utils/supabase/server";
@@ -87,6 +88,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
     bonusTasks,
     mismatchOf,
     attendanceSettings,
+    afternoonColor,
   ] = await Promise.all([
     loadRangeRows(supabase, addDays(start, -LOOK_BACK_DAYS), end),
     showAmounts ? loadDailyBonuses(supabase, start, end) : [],
@@ -97,6 +99,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
     loadBonusTasks(supabase),
     loadMismatchOf(supabase, start, end, new Map(positions.map((position) => [position.id, position]))),
     supabase.from("attendance_settings").select("applies_from").is("deleted_at", null).maybeSingle(),
+    loadAfternoonColor(supabase),
   ]);
   const appliesFrom = attendanceSettings.data?.applies_from ?? null;
   const inRange = assignments.filter((assignment) => assignment.date >= start);
@@ -151,6 +154,8 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
         previousName={previousName}
         anomalousDateCount={anomalousDateCount}
         canChangeEnd={showAmounts}
+        afternoonColor={afternoonColor}
+        taskColors={bonusTasks.flatMap(({ id, name, active, color }) => (active && color ? [{ id, name, color }] : []))}
         grid={
           <CellPanelHost
             range={{ start, end }}
@@ -160,11 +165,12 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
             bonusTasks={bonusTasks}
             mayChangePaid={profile?.role === "admin"}
             appliesFrom={appliesFrom}
+            afternoonColor={afternoonColor}
           >
             <SheetGrid
               sheet={sheet}
               positionsById={positionsById}
-              taskNames={new Map(bonusTasks.map((task) => [task.id, task.name]))}
+              tasks={new Map(bonusTasks.map((task) => [task.id, task]))}
               params={params}
               weekStart={week.start}
               today={today}
@@ -172,6 +178,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
               fixedDayRates={fixedDayRates}
               showAmounts={showAmounts}
               reprimanded={reprimanded}
+              afternoonColor={afternoonColor}
             />
           </CellPanelHost>
         }

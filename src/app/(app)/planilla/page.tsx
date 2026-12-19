@@ -87,6 +87,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
     reprimands,
     bonusTasks,
     mismatchOf,
+    attendanceSettings,
     afternoonColor,
   ] = await Promise.all([
     loadRangeRows(supabase, addDays(start, -LOOK_BACK_DAYS), end),
@@ -97,8 +98,10 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
     showAmounts && period ? loadReprimands(supabase, period.id) : new Map<string, string | null>(),
     loadBonusTasks(supabase),
     loadMismatchOf(supabase, start, end, new Map(positions.map((position) => [position.id, position]))),
+    supabase.from("attendance_settings").select("applies_from").is("deleted_at", null).maybeSingle(),
     loadAfternoonColor(supabase),
   ]);
+  const appliesFrom = attendanceSettings.data?.applies_from ?? null;
   const inRange = assignments.filter((assignment) => assignment.date >= start);
   const reprimanded = new Set(reprimands.keys());
   const bonusPositions = positions.map(toBonusPosition);
@@ -161,6 +164,7 @@ export default async function SheetPage({ searchParams }: SheetPageProps) {
             positions={positions}
             bonusTasks={bonusTasks}
             mayChangePaid={profile?.role === "admin"}
+            appliesFrom={appliesFrom}
             afternoonColor={afternoonColor}
           >
             <SheetGrid

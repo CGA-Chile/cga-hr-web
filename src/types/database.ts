@@ -174,6 +174,7 @@ export type Database = {
           previous_left_early: boolean | null
           previous_position_id: string | null
           previous_shift: Database["public"]["Enums"]["shift"] | null
+          source: string
           updated_at: string
         }
         Insert: {
@@ -199,6 +200,7 @@ export type Database = {
           previous_left_early?: boolean | null
           previous_position_id?: string | null
           previous_shift?: Database["public"]["Enums"]["shift"] | null
+          source?: string
           updated_at?: string
         }
         Update: {
@@ -224,6 +226,7 @@ export type Database = {
           previous_left_early?: boolean | null
           previous_position_id?: string | null
           previous_shift?: Database["public"]["Enums"]["shift"] | null
+          source?: string
           updated_at?: string
         }
         Relationships: [
@@ -526,24 +529,30 @@ export type Database = {
       }
       attendance_settings: {
         Row: {
+          applies_from: string | null
           created_at: string
           deleted_at: string | null
           id: string
           mismatches_from: string | null
+          tolerance_minutes: number
           updated_at: string
         }
         Insert: {
+          applies_from?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
           mismatches_from?: string | null
+          tolerance_minutes?: number
           updated_at?: string
         }
         Update: {
+          applies_from?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
           mismatches_from?: string | null
+          tolerance_minutes?: number
           updated_at?: string
         }
         Relationships: []
@@ -1411,6 +1420,7 @@ export type Database = {
           previous_left_early: boolean | null
           previous_position_id: string | null
           previous_shift: Database["public"]["Enums"]["shift"] | null
+          source: string | null
         }
         Relationships: []
       }
@@ -1499,6 +1509,10 @@ export type Database = {
       create_bonus_task: {
         Args: { p_amount: number; p_color?: string; p_name: string }
         Returns: string
+      }
+      recompute_attendance_marks: {
+        Args: { p_from: string; p_to: string }
+        Returns: undefined
       }
       record_attendance_read: {
         Args: {

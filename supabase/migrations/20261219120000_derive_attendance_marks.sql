@@ -1,25 +1,81 @@
--- Reconcile the Workera-derived marks (#81) with the afternoon shift.
+-- Workera writes the incomplete-day marks (docs/adr/0023, docs/DOMAIN.md §5d, §5 stage 2).
 --
--- #81 (20261112120000_derive_attendance_marks.sql) rewrote record_assignment_history,
--- apply_assignment_operation and review_history to carry the history `source` and to derive the
--- incomplete-day marks from Workera on the stage it covers. It was written before the afternoon
--- shift. The afternoon shift later rewrote the same three objects on main
--- (20261215130000_add_afternoon_shift.sql and 20261216120000_write_and_settle_afternoon_shift.sql),
--- adding the `shift` column to each. Because those migrations run after #81's, merging the two
--- branches leaves the afternoon-shift versions in force and drops #81's work: the trigger stops
--- stamping `source`, the write stops deriving from Workera, and the view loses `source`.
+-- Stage 1 (#80) only shows mismatches. From a date the admin sets (attendance_settings.applies_from)
+-- the late and left-early marks stop being buttons and are derived from the clockings compared with
+-- the day's schedule, plus a tolerance in minutes. This changes pay: a late day earns no carding
+-- bonus and counts as a compliance strike. The aviso of a late stays manual; automatic absences
+-- (#83) and the close gate on attendance (#84) are not here. Until the admin sets applies_from,
+-- nothing changes.
 --
--- This migration re-establishes the three objects as the union of both features. Nothing new is
--- decided here; it only puts back what the merge order would otherwise erase. Forward-only, like
--- every migration (CONTRIBUTING §6): the branch state never reached production, so there is no data
--- shaped by the intermediate definitions.
+-- The rule lives twice, in private.derive_attendance_marks and in src/domain/attendance/marks.ts,
+-- because the write path runs in the database. They change together.
 --
--- 1. record_assignment_history: carries both `shift` (afternoon) and `source` (#81).
--- 2. guard_history_acknowledgement: both join the immutable tuple.
--- 3. apply_assignment_operation: writes the shift and, on the stage #81 covers, derives the marks.
--- 4. review_history: the afternoon-shift view with `source` appended.
+-- Written on top of the afternoon shift (20261215130000, 20261216120000): the history trigger,
+-- the write function and the review view keep the shift and add what this migration needs.
+--
+-- 1. attendance_settings: applies_from and tolerance_minutes.
+-- 2. assignment_history.source: whether a row was written by a person or derived from Workera.
+-- 3. private.derive_attendance_marks: the derivation, from clockings and the schedule.
+-- 4. private.record_assignment_history: stamps source from a transaction flag.
+-- 5. private.guard_history_acknowledgement: source joins the immutable tuple.
+-- 6. apply_assignment_operation: a work day the stage covers takes its marks from Workera.
+-- 7. recompute_attendance_marks: re-derives a range, attributing the change to the system.
+-- 8. review_history: carries source.
 
 -- 1 -------------------------------------------------------------------------------------------
+
+alter table public.attendance_settings
+  add column applies_from     date,
+  add column tolerance_minutes int not null default 0 check (tolerance_minutes >= 0);
+
+-- 2 -------------------------------------------------------------------------------------------
+
+-- Every existing row is a person's write, so the default is correct for history as it stands.
+alter table public.assignment_history
+  add column source text not null default 'MANUAL' check (source in ('MANUAL', 'WORKERA'));
+
+-- 3 -------------------------------------------------------------------------------------------
+
+-- Exactly one row, always: the entry and exit aggregates are single-row, and a missing schedule
+-- becomes nulls through the left join, which the booleans read as "no mark". A missing side of the
+-- clocking (no entry or no exit) is an incomplete day, which also earns no mark.
+create function private.derive_attendance_marks(p_national_id text, p_date date, p_tolerance int)
+returns table (late boolean, left_early boolean)
+language sql stable set search_path = '' as $$
+  with entry as (
+    select min(c.clocked_at::time) as t
+    from public.attendance_clockings c
+    where c.deleted_at is null and c.national_id = p_national_id and c.clocking_date = p_date
+      and c.workera_type = 0 and c.status in ('ACTIVE', 'MODIFIED')
+  ),
+  depart as (
+    select max(c.clocked_at::time) as t
+    from public.attendance_clockings c
+    where c.deleted_at is null and c.national_id = p_national_id and c.clocking_date = p_date
+      and c.workera_type = 1 and c.status in ('ACTIVE', 'MODIFIED')
+  ),
+  sched as (
+    select s.starts_at::time as start_t, s.ends_at::time as end_t
+    from public.attendance_schedules s
+    where s.deleted_at is null and s.national_id = p_national_id and s.schedule_date = p_date
+    order by s.starts_at
+    limit 1
+  )
+  select
+    coalesce(
+      entry.t is not null and depart.t is not null
+        and entry.t > sched.start_t + make_interval(mins => p_tolerance),
+      false
+    ),
+    coalesce(
+      entry.t is not null and depart.t is not null
+        and depart.t < sched.end_t - make_interval(mins => p_tolerance),
+      false
+    )
+  from entry cross join depart left join sched on true;
+$$;
+
+-- 4 -------------------------------------------------------------------------------------------
 
 -- The afternoon shift's body, with `source` stamped from the transaction flag as #81 added it.
 create or replace function private.record_assignment_history() returns trigger
@@ -56,7 +112,7 @@ begin
 end;
 $$;
 
--- 2 -------------------------------------------------------------------------------------------
+-- 5 -------------------------------------------------------------------------------------------
 
 create or replace function private.guard_history_acknowledgement() returns trigger
 language plpgsql as $$
@@ -84,7 +140,7 @@ begin
 end;
 $$;
 
--- 3 -------------------------------------------------------------------------------------------
+-- 6 -------------------------------------------------------------------------------------------
 
 -- The afternoon shift's 11-argument signature (p_shift, null keeps the stored one), with #81's
 -- branch: on a work day the stage covers, and not settled, the late and left-early come from
@@ -187,7 +243,58 @@ $$;
 revoke execute on function public.apply_assignment_operation from public, anon;
 grant execute on function public.apply_assignment_operation to authenticated;
 
--- 4 -------------------------------------------------------------------------------------------
+-- 7 -------------------------------------------------------------------------------------------
+
+-- Re-derives the marks of a date range and writes the ones that changed. Used after a Workera read
+-- (its range) and after the admin changes the tolerance or the stage date (the open periods). It
+-- updates only the rows whose marks actually change, so the history records a movement only when the
+-- system truly changed one; unmarking a late clears its aviso, marking it keeps the manual aviso.
+-- Settled days and days before the stage are left alone.
+create function public.recompute_attendance_marks(p_from date, p_to date)
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_applies_from date;
+  v_tolerance int;
+begin
+  if not private.may_record_attendance() then
+    raise exception 'Only an admin can recompute attendance marks' using errcode = '42501';
+  end if;
+
+  select applies_from, tolerance_minutes into v_applies_from, v_tolerance
+  from public.attendance_settings where deleted_at is null limit 1;
+  if v_applies_from is null then
+    return;
+  end if;
+
+  perform set_config('app.history_source', 'WORKERA', true);
+
+  update public.assignments a
+     set late = m.late,
+         left_early = m.left_early,
+         late_notified = case when m.late then a.late_notified else null end
+    from (
+      select src.id, d.late, d.left_early
+      from public.assignments src
+      join public.positions p on p.id = src.position_id and p.type = 'WORK'
+      join public.employees e on e.id = src.employee_id and e.national_id is not null
+      cross join lateral private.derive_attendance_marks(e.national_id, src.date, coalesce(v_tolerance, 0)) d
+      where src.deleted_at is null
+        and src.date >= greatest(p_from, v_applies_from)
+        and src.date <= p_to
+        and src.settled_in_period_id is null
+        and src.production_settled_in_period_id is null
+        and src.compliance_settled_in_period_id is null
+    ) m
+   where a.id = m.id
+     and (a.late, a.left_early) is distinct from (m.late, m.left_early);
+end;
+$$;
+
+revoke execute on function public.recompute_attendance_marks from public, anon;
+grant execute on function public.recompute_attendance_marks to authenticated, service_role;
+
+-- 8 -------------------------------------------------------------------------------------------
 
 -- The afternoon shift's view, with `source` appended last, as a view replacement requires. A
 -- calendar row has no source, so the calendar branch gets a trailing null.
